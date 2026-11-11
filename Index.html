@@ -1,0 +1,1189 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Loop Island</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#16324a; --ink2:#4a6478; --card:rgba(255,255,255,.94); --line:#dbe6ee;
+  --plus:#2477e6; --minus:#e5533a; --ok:#17a673; --accent:#ff9f1c; --r:16px;
+  --shadow:0 8px 28px rgba(18,52,77,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:'Prompt',system-ui,sans-serif;color:var(--ink);
+  background:linear-gradient(#8fd3f4 0%,#c9ecf7 55%,#e9f8f6 100%);-webkit-tap-highlight-color:transparent}
+button{font-family:inherit;color:inherit;cursor:pointer}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#rubber{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#rubber line{stroke:#fff;stroke-width:4;stroke-dasharray:8 8;stroke-linecap:round;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.hidden{display:none!important}
+
+/* node labels */
+.nlabel{position:absolute;left:0;top:0;display:flex;align-items:center;gap:4px;white-space:nowrap;will-change:transform}
+.nl-main{background:var(--card);border-radius:12px;padding:4px 10px 6px;box-shadow:0 3px 10px rgba(18,52,77,.22);
+  border:2px solid transparent;font-weight:600;font-size:14px;line-height:1.3;text-align:center}
+.nlabel.sel .nl-main{border-color:var(--accent);box-shadow:0 0 0 4px rgba(255,159,28,.35)}
+.nl-main .tr{display:inline-block;width:14px;font-size:11px;margin-left:3px}
+.tr.up{color:var(--ok)} .tr.dn{color:var(--minus)}
+.bar{height:5px;border-radius:3px;background:#e3ecf2;margin-top:3px;overflow:hidden;min-width:74px}
+.bar i{display:block;height:100%;border-radius:3px;width:33%}
+.bump{display:none;pointer-events:auto;width:28px;height:28px;border-radius:50%;border:0;background:#fff;
+  box-shadow:0 2px 6px rgba(18,52,77,.3);font-size:12px;font-weight:700;padding:0}
+.bump:active{transform:scale(.9)}
+body.sim-on .bump{display:block}
+/* link badges */
+.lbadge{position:absolute;left:0;top:0;pointer-events:auto;border:3px solid #fff;border-radius:999px;min-width:34px;height:34px;
+  padding:0 8px;color:#fff;font-weight:700;font-size:19px;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.28);will-change:transform}
+.lbadge.p{background:var(--plus)} .lbadge.m{background:var(--minus)}
+.lbadge.dim{opacity:.3}
+.lbadge.bad{animation:shake .45s}
+.loopbadge{position:absolute;left:0;top:0;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  font-weight:700;font-size:22px;color:#fff;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.loopbadge::after{content:"";position:absolute;inset:-9px;border-radius:50%;border:3px dashed currentColor;animation:spin 6s linear infinite}
+.loopbadge.R{background:#f0612e;color:#fff} .loopbadge.R::after{border-color:#f0612e}
+.loopbadge.B{background:#0f9d8a} .loopbadge.B::after{border-color:#0f9d8a}
+.loopbadge small{position:absolute;bottom:-26px;font-size:11px;font-weight:600;color:var(--ink);background:var(--card);padding:1px 7px;border-radius:8px;white-space:nowrap}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shake{20%{margin-left:-6px}40%{margin-left:6px}60%{margin-left:-4px}80%{margin-left:4px}}
+
+/* HUD */
+#top{position:fixed;top:12px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;pointer-events:none}
+.brand{pointer-events:auto;background:var(--card);border-radius:999px;padding:7px 16px;font-weight:700;font-size:16px;box-shadow:var(--shadow)}
+.brand span{color:#0f9d8a}
+#dots{pointer-events:auto;display:flex;gap:6px;background:var(--card);border-radius:999px;padding:6px 8px;box-shadow:var(--shadow)}
+#dots button{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);background:#fff;font-weight:600;font-size:14px;padding:0}
+.topR{display:flex;gap:8px;align-items:center}
+#snd{pointer-events:auto;display:flex;gap:4px;background:var(--card);border-radius:999px;padding:6px 8px;box-shadow:var(--shadow)}
+#snd button{width:32px;height:32px;border-radius:50%;border:0;background:#eef4f8;font-size:15px;padding:0}
+#snd button.off{opacity:.4;filter:grayscale(1)}
+#dots button.cur{background:var(--ink);color:#fff;border-color:var(--ink)}
+#dots button.done:not(.cur){background:#dff5ec;border-color:var(--ok);color:var(--ok)}
+
+#mission{position:fixed;top:66px;left:12px;width:340px;max-height:calc(100% - 170px);overflow:auto;background:var(--card);
+  border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px 16px}
+#mission .tag{display:inline-block;font-size:12px;font-weight:600;color:#0f9d8a;background:#e0f5f1;border-radius:8px;padding:2px 9px}
+#mission h2{font-size:18px;margin:8px 0 6px;line-height:1.35}
+#mission p{margin:6px 0;font-size:14px;line-height:1.65;color:var(--ink2)}
+#mission p b{color:var(--ink)}
+#mission .task{background:#fff6e5;border-radius:10px;padding:8px 10px;color:#7a5200}
+#mission .learn{background:#e8f6ef;border-radius:10px;padding:8px 10px;color:#14573f}
+#mission .chips{display:flex;flex-direction:column;gap:5px;margin-top:8px;font-size:12.5px;color:var(--ink2)}
+.chip{display:flex;align-items:center;gap:7px}
+.chip i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-style:normal;font-weight:700}
+.chip i.p{background:var(--plus)} .chip i.m{background:var(--minus)} .chip i.d{background:#7b8794;font-size:11px}
+#mtoggle{display:none}
+.btn{border:0;border-radius:12px;padding:10px 16px;font-weight:600;font-size:15px;background:#fff;box-shadow:0 2px 8px rgba(18,52,77,.18)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.go{background:var(--ok);color:#fff}
+.btn.wide{width:100%;margin-top:10px}
+.policy{display:block;width:100%;text-align:left;margin-top:8px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font-size:14px;font-weight:600}
+.policy small{display:block;font-weight:400;color:var(--ink2);font-size:12px}
+.policy.on{border-color:var(--ink);background:#eef4f8}
+.verdict{margin-top:10px;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.6}
+.verdict.good{background:#e8f6ef;color:#14573f} .verdict.badv{background:#fdeceb;color:#8f2a1b}
+
+#toolbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;background:var(--card);padding:8px;border-radius:18px;box-shadow:var(--shadow)}
+#graphBox{position:fixed;right:12px;bottom:14px;width:340px;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:10px 12px 8px}
+#graphBox h4{margin:0 0 4px;font-size:13px;font-weight:600;display:flex;justify-content:space-between}
+#graphBox h4 span{font-weight:400;color:var(--ink2)}
+#graph{width:100%;height:150px;display:block}
+#legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:4px}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+
+#quiz{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);width:min(480px,calc(100% - 24px));background:var(--card);
+  border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;text-align:center}
+#quiz h3{margin:0 0 4px;font-size:16px}
+#quiz p{margin:4px 0 10px;font-size:14px;color:var(--ink2);line-height:1.6}
+#quiz .qrow{display:flex;gap:10px}
+#quiz .qrow button{flex:1;border:0;border-radius:12px;padding:10px 6px;color:#fff;font-weight:700;font-size:16px}
+#quiz .qrow button small{display:block;font-weight:500;font-size:12px;opacity:.95}
+#quiz .qR{background:#f0612e} #quiz .qB{background:#0f9d8a}
+#quiz .fb{font-size:14px;line-height:1.6;border-radius:10px;padding:8px 10px;margin-bottom:10px}
+#quiz .fb.ok{background:#e8f6ef;color:#14573f} #quiz .fb.no{background:#fdeceb;color:#8f2a1b}
+
+#toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-20px);opacity:0;transition:.25s;pointer-events:none;
+  background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-size:14px;max-width:min(460px,calc(100% - 24px));text-align:center;line-height:1.55;z-index:30}
+#toast.show{transform:translate(-50%,0);opacity:1}
+#toast.good{background:var(--ok)}
+
+#modal{position:fixed;inset:0;background:rgba(14,40,60,.45);display:grid;place-items:center;padding:16px;z-index:40}
+.sheet{background:#fff;border-radius:20px;padding:22px;width:min(460px,100%);max-height:100%;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.sheet h3{margin:0 0 8px;font-size:19px}
+.sheet h1{margin:0;font-size:30px} .sheet h1 span{color:#0f9d8a}
+.sheet p{font-size:14.5px;line-height:1.7;color:var(--ink2);margin:8px 0}
+.sheet ol,.sheet ul{padding-left:20px;font-size:14.5px;line-height:1.8;color:var(--ink2);margin:8px 0}
+.sheet b{color:var(--ink)}
+.choices{display:flex;gap:10px;margin:12px 0}
+.choices button{flex:1;border:3px solid transparent;border-radius:14px;padding:12px 6px;color:#fff;font-weight:700;font-size:16px}
+.choices button small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+.choices .plus{background:var(--plus)} .choices .minus{background:var(--minus)}
+.choices .cur{border-color:var(--ink)}
+.dl{display:flex;align-items:center;gap:8px;font-size:14px;background:#f1f5f8;border-radius:10px;padding:8px 10px}
+.dl input{width:18px;height:18px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+.btn.ghost{box-shadow:none;background:#f1f5f8}
+.btn.danger{box-shadow:none;background:#fdeceb;color:#b3301c;margin-right:auto}
+table.sum{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}
+table.sum td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.55;color:var(--ink2)}
+table.sum td:first-child{font-weight:700;color:var(--ink);white-space:nowrap;padding-right:10px}
+
+/* motion-graphic clip player */
+.clipTop{pointer-events:auto;border:0;background:#ffb703;color:#16324a;font-weight:600;border-radius:999px;padding:10px 15px;font-size:14px;box-shadow:var(--shadow)}
+.clipbtn{background:#fff3d6;box-shadow:none;border:2px solid #ffd98a;font-size:14px}
+#theater{position:fixed;inset:0;z-index:60;background:rgba(9,28,44,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;color:#fff}
+#theater button{color:#16324a}
+.th-w{width:min(100%,1180px,calc((100vh - 200px)*16/9))}
+.th-top{display:flex;justify-content:space-between;align-items:center;font-size:15px;gap:10px}
+#thName{opacity:.75;margin-left:8px;font-weight:400}
+.th-stage{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;background:#0e2a3d;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#mg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none;cursor:pointer}
+#mg text{font-family:'Prompt',system-ui,sans-serif}
+#mg .nm{font-size:28px;font-weight:600;fill:#16324a}
+#mg .cap{font-size:30px;font-weight:600;fill:#16324a}
+#mg .chipT{font-size:22px;font-weight:600;fill:#fff}
+#thEnd{position:absolute;inset:0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-content:center;gap:12px;background:rgba(9,28,44,.6)}
+.th-ctrl{display:flex;align-items:center;gap:10px;font-size:13px}
+.th-ctrl button{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:#fff;font-size:16px;padding:0}
+#thBarWrap{flex:1;padding:12px 0;cursor:pointer;touch-action:none}
+#thBar{height:8px;border-radius:4px;background:rgba(255,255,255,.22);position:relative}
+#thFill{height:100%;border-radius:4px;background:#ffb703;width:0}
+.th-tick{position:absolute;top:-4px;width:3px;height:16px;border-radius:2px;background:rgba(255,255,255,.55);pointer-events:none}
+#thChips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#theater #thChips button{border:0;border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;background:rgba(255,255,255,.13);color:#fff}
+#theater #thChips button.on{background:#ffb703;color:#16324a;font-weight:600}
+#theater .btn.go{color:#fff}
+
+@media (max-width:760px){
+  .clipTop{padding:7px 10px;font-size:13px} .clipTop span{display:none}
+  .brand{white-space:nowrap} .brand .bt{display:none}
+  .th-top{font-size:13px} #thChips button{padding:5px 10px;font-size:12px}
+  .brand{font-size:14px;padding:6px 12px}
+  #dots button,#snd button{width:28px;height:28px;font-size:13px}
+  .topR{gap:5px} #dots,#snd{padding:5px 6px;gap:3px}
+  #mission{top:58px;left:8px;right:8px;width:auto;max-height:38%;padding:10px 12px}
+  #mission.min > *:not(.mhead){display:none}
+  #mission h2{font-size:15px;margin:4px 0}
+  #mission p{font-size:13px;line-height:1.5;margin:4px 0}
+  #mission .chips{display:none}
+  .policy{padding:5px 10px;margin-top:5px;font-size:13px}.policy small{display:none}
+  .verdict{margin-top:6px;font-size:13px;padding:6px 8px}
+  #mtoggle{display:block;position:absolute;right:8px;top:6px;border:0;background:#eef4f8;border-radius:8px;width:30px;height:26px}
+  #graphBox{left:8px;right:8px;width:auto;bottom:74px;padding:6px 10px}
+  #graph{height:84px}
+  #toolbar{bottom:8px;gap:5px;padding:6px;width:calc(100% - 16px);justify-content:center}
+  .btn{padding:9px 10px;font-size:13.5px}
+  #quiz{bottom:74px}
+  .nl-main{font-size:12px;padding:3px 7px 5px}.bar{min-width:56px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<svg id="rubber" class="hidden"><line x1="0" y1="0" x2="0" y2="0"/></svg>
+<div id="labels"></div>
+
+<div id="top">
+  <div class="brand">🏝️<b class="bt"> Loop <span>Island</span></b></div>
+  <div class="topR">
+    <button class="clipTop" id="bClipTop" title="ดูคลิปอธิบาย CLD">🎬<span> คลิปอธิบาย</span></button>
+    <div id="snd"><button id="bMusic" title="เพลงพื้นหลัง" aria-label="เปิด/ปิดเพลงพื้นหลัง">🎵</button><button id="bSfx" title="เสียงเอฟเฟกต์" aria-label="เปิด/ปิดเสียงเอฟเฟกต์">🔊</button></div>
+    <div id="dots"></div>
+  </div>
+</div>
+<aside id="mission"></aside>
+<div id="graphBox" class="hidden">
+  <h4>กราฟพฤติกรรมตามเวลา <span id="simState"></span></h4>
+  <canvas id="graph"></canvas>
+  <div id="legend"></div>
+</div>
+<div id="quiz" class="hidden"></div>
+<div id="toolbar">
+  <button class="btn primary" id="bSim">▶ จำลอง</button>
+  <button class="btn" id="bReset">↺ รีเซ็ต</button>
+  <button class="btn go" id="bCheck">✔ ตรวจคำตอบ</button>
+  <button class="btn" id="bHint">💡 คำใบ้</button>
+</div>
+<div id="toast"></div>
+<div id="modal" class="hidden"><div class="sheet" id="sheet"></div></div>
+<div id="theater" class="hidden">
+  <div class="th-w th-top"><div><b>🎬 เข้าใจ CLD ใน 2 นาที</b><span id="thName"></span></div><button class="btn" id="thClose">✕ ปิด</button></div>
+  <div class="th-w th-stage"><svg id="mg" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"></svg><div id="thEnd" class="hidden"></div></div>
+  <div class="th-w th-ctrl"><button id="thPlay" aria-label="เล่น/หยุด">⏸</button><div id="thBarWrap"><div id="thBar"><div id="thFill"></div></div></div><span id="thTime">0:00</span><button id="thSfx" aria-label="เปิด/ปิดเสียงเอฟเฟกต์">🔊</button></div>
+  <div class="th-w" id="thChips"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+/* ───────────────────────── Level data ───────────────────────── */
+const N = {
+  pop:   {id:'pop',   name:'ประชากร',   icon:'🏠', color:'#f59e0b', vis:'house'},
+  births:{id:'births',name:'การเกิด',    icon:'🎈', color:'#ec4899', vis:'balloon'},
+  fish:  {id:'fish',  name:'ปลา',       icon:'🐟', color:'#0ea5e9', vis:'fish'},
+  catchB:{id:'catch', name:'การจับปลา', icon:'🎣', color:'#f97316', vis:'boat'},
+  catchC:{id:'catch', name:'การจับปลา', icon:'🎣', color:'#f97316', vis:'crate'},
+  boats: {id:'boats', name:'เรือประมง', icon:'⛵', color:'#14b8a6', vis:'boat'},
+  fac:   {id:'fac',   name:'โรงงาน',    icon:'🏭', color:'#64748b', vis:'factory'},
+  pol:   {id:'pol',   name:'มลพิษ',     icon:'☁️', color:'#7c3aed', vis:'smog'},
+};
+const LEVELS = [
+ { concept:'Link & Polarity', title:'ลูกศรเหตุ–ผล และขั้ว +/−',
+   story:'ชาวเกาะสังเกตว่า ยิ่งมี<b>โรงงาน</b>มาก <b>มลพิษ</b>ก็ยิ่งมาก และเมื่อ<b>มลพิษ</b>มากขึ้น <b>ปลา</b>ในทะเลกลับลดลง',
+   task:'ลากจากตัวแปร “ต้นเหตุ” ไปยังตัวแปร “ผล” แล้วเลือกขั้วของลูกศร (ต้องมี 2 ลูกศร)',
+   learn:'<b>ขั้ว +</b> : เหตุกับผลเปลี่ยนไป<b>ทางเดียวกัน</b> (เหตุเพิ่ม→ผลเพิ่ม, เหตุลด→ผลลด)<br><b>ขั้ว −</b> : เหตุกับผลเปลี่ยน<b>สวนทางกัน</b> (เหตุเพิ่ม→ผลลด)',
+   tryText:'กด ▲ ▼ ข้างป้าย “โรงงาน” แล้วดูว่ามลพิษและปลาเปลี่ยนตามอย่างไร',
+   nodes:[{...N.fac,pos:[-5,-1]},{...N.pol,pos:[1.5,3.5]},{...N.fish,pos:[10,8]}],
+   links:[{from:'fac',to:'pol',sign:1,gain:.8,hint:'โรงงานมากขึ้น มลพิษจะเป็นอย่างไร? ลากจาก โรงงาน ไป มลพิษ'},
+          {from:'pol',to:'fish',sign:-1,gain:.9,hint:'มลพิษมากขึ้น ปลาจะเพิ่มหรือลด? ลากจาก มลพิษ ไป ปลา'}],
+   shock:{id:'fac',delta:.9} },
+ { concept:'Reinforcing Loop (R)', title:'วงจรเสริมแรง',
+   story:'ยิ่งมี<b>ประชากร</b>มาก <b>การเกิด</b>ก็ยิ่งมาก และยิ่งมี<b>การเกิด</b>มาก <b>ประชากร</b>ก็ยิ่งเพิ่มขึ้น',
+   task:'สร้างลูกศร 2 เส้นให้ครบวงจร แล้วกดตรวจคำตอบ',
+   learn:'<b>Reinforcing loop (R)</b> ขยายการเปลี่ยนแปลงให้มากขึ้นเรื่อย ๆ แบบทวีคูณ — เป็นได้ทั้ง “วงจรแห่งการเติบโต” และ “วงจรอุบาทว์”',
+   tryText:'กดรีเซ็ต → จำลอง แล้วรีบกด ▼ ที่ “ประชากร” 2–3 ครั้ง จะเห็นว่าวงจรเดียวกันพาระบบดิ่งลงได้เช่นกัน',
+   nodes:[{...N.pop,pos:[-4.8,.5]},{...N.births,pos:[4.8,.5]}],
+   links:[{from:'pop',to:'births',sign:1,gain:1.3,hint:'ประชากรมากขึ้น การเกิดจะเป็นอย่างไร?'},
+          {from:'births',to:'pop',sign:1,gain:1.3,hint:'การเกิดมากขึ้น ส่งผลย้อนกลับไปที่ประชากรอย่างไร?'}],
+   shock:{id:'pop',delta:.15} },
+ { concept:'Balancing Loop (B)', title:'วงจรสร้างสมดุล',
+   story:'เมื่อ<b>ปลา</b>ชุกชุม ชาวประมงก็<b>จับปลา</b>ได้มากขึ้น แต่ยิ่ง<b>จับปลา</b>มาก <b>ปลา</b>ในทะเลก็ยิ่งลดลง',
+   task:'สร้างลูกศร 2 เส้นให้ครบวงจร ระวังขั้วของแต่ละเส้น',
+   learn:'<b>Balancing loop (B)</b> ต้านการเปลี่ยนแปลง คอยดึงระบบกลับเข้าหาจุดสมดุล — กราฟจะค่อย ๆ ลู่เข้าหาเส้นปกติ',
+   tryText:'ระหว่างจำลอง ลองกด ▲ หรือ ▼ ที่ “ปลา” ระบบจะดึงตัวเองกลับมาทุกครั้ง',
+   nodes:[{...N.fish,pos:[-7,10.5]},{...N.catchB,pos:[7,10.5]}],
+   links:[{from:'fish',to:'catch',sign:1,gain:.9,hint:'ปลามากขึ้น การจับปลาจะเป็นอย่างไร?'},
+          {from:'catch',to:'fish',sign:-1,gain:.9,hint:'จับปลามากขึ้น ปลาในทะเลจะเพิ่มหรือลด?'}],
+   shock:{id:'fish',delta:1.2} },
+ { concept:'Delay', title:'ความล่าช้าทำให้ระบบแกว่ง', allowDelay:true,
+   story:'<b>ปลา</b>ชุกชุมทำให้ชาวเกาะต่อ<b>เรือประมง</b>เพิ่ม — แต่การต่อเรือ<b>ต้องใช้เวลานาน</b> · เรือยิ่งมาก <b>การจับปลา</b>ก็ยิ่งมาก · และ<b>การจับปลา</b>ทำให้<b>ปลา</b>ลดลง',
+   task:'สร้างลูกศร 3 เส้น และติ๊ก ⏳ Delay ให้ลูกศรที่ผลเกิดขึ้นช้า',
+   learn:'<b>Delay</b> ทำให้ balancing loop <b>แกว่งขึ้นลง</b> (oscillation): กว่าเรือจะต่อเสร็จ จำนวนปลาก็เปลี่ยนไปแล้ว คนจึงตัดสินใจจากข้อมูลเก่า ทำให้ “เกิน” และ “ขาด” สลับกันไป',
+   tryText:'แตะป้ายลูกศร ปลา→เรือประมง เพื่อเอา Delay ออก แล้วจำลองใหม่ เทียบกราฟดู',
+   nodes:[{...N.fish,pos:[-9,9.5]},{...N.boats,pos:[9,9.5]},{...N.catchC,pos:[0,1.5]}],
+   links:[{from:'fish',to:'boats',sign:1,gain:2.3,delay:true,T:4,hint:'ปลาชุกชุม → อยากต่อเรือเพิ่ม (แต่ใช้เวลานาน อย่าลืมติ๊ก Delay)'},
+          {from:'boats',to:'catch',sign:1,gain:1,hint:'เรือประมงมากขึ้น การจับปลาจะเป็นอย่างไร?'},
+          {from:'catch',to:'fish',sign:-1,gain:1,hint:'จับปลามากขึ้น ปลาในทะเลจะเพิ่มหรือลด?'}],
+   shock:{id:'fish',delta:1.1} },
+ { concept:'Multiple Loops & Leverage', title:'กู้เกาะด้วย Leverage Point',
+   story:'<b>ประชากร</b>เพิ่ม → ต้องสร้าง<b>โรงงาน</b>เพิ่ม · <b>โรงงาน</b>สร้างงาน ดึงดูด<b>ประชากร</b>เพิ่ม · <b>โรงงาน</b>ปล่อย<b>มลพิษ</b> · <b>มลพิษ</b>ทำให้<b>ปลา</b>ลดลง · <b>ปลา</b>คืออาหาร ยิ่งมากยิ่งเลี้ยง<b>ประชากร</b>ได้มาก',
+   task:'สร้างลูกศรให้ครบ 5 เส้น แล้วหาว่ามีกี่วงจรซ่อนอยู่',
+   learn:'ระบบจริงมีหลายวงจรซ้อนกัน พฤติกรรมขึ้นกับว่าวงจรไหน “ครอบงำ” อยู่ — <b>Leverage point</b> คือจุดเล็ก ๆ ในโครงสร้าง (เช่น ความแรงของลูกศรเส้นเดียว) ที่แก้แล้วเปลี่ยนพฤติกรรมทั้งระบบ ซึ่งได้ผลกว่าการแก้ที่ปลายเหตุ',
+   tryText:'ลองสลับนโยบายแล้วเทียบกราฟได้เรื่อย ๆ',
+   nodes:[{...N.pop,pos:[-5,-2.5]},{...N.fac,pos:[5,-2.5]},{...N.pol,pos:[5.5,4.5]},{...N.fish,pos:[-8,10]}],
+   links:[{from:'pop',to:'fac',sign:1,gain:1,hint:'ประชากรเพิ่ม ต้องสร้างโรงงานเพิ่มหรือลด?'},
+          {from:'fac',to:'pop',sign:1,gain:.9,hint:'โรงงานสร้างงาน ส่งผลต่อประชากรอย่างไร?'},
+          {from:'fac',to:'pol',sign:1,gain:1.6,hint:'โรงงานมากขึ้น มลพิษจะเป็นอย่างไร?'},
+          {from:'pol',to:'fish',sign:-1,gain:1.6,hint:'มลพิษมากขึ้น ปลาจะเพิ่มหรือลด?'},
+          {from:'fish',to:'pop',sign:1,gain:1.95,hint:'ปลา (อาหาร) มากขึ้น เลี้ยงประชากรได้มากขึ้นหรือน้อยลง?'}],
+   shock:{id:'pop',delta:.25},
+   policies:[
+     {name:'🏭 เร่งสร้างโรงงานเพิ่ม', desc:'เร่งการเติบโตทางเศรษฐกิจ', mult:{'pop>fac':1.4},
+      why:'ยิ่งเร่งวงจร R การเติบโตยิ่งพุ่งเร็ว มลพิษยิ่งตามมาแรง เกาะจึงพังเร็วกว่าเดิม'},
+     {name:'🐟 ปล่อยพันธุ์ปลาเพิ่มทุกปี', desc:'เติมปลาลงทะเลเพื่อแก้ปลาขาดแคลน', ext:{fish:.5},
+      why:'เป็นการแก้ที่ “อาการ” — โครงสร้างวงจรยังเหมือนเดิม ระบบจึงยังเหวี่ยงขึ้นลงรุนแรงเหมือนเดิม'},
+     {name:'🌿 เทคโนโลยีการผลิตสะอาด', desc:'ทำให้โรงงานแต่ละแห่งปล่อยมลพิษน้อยลงมาก', mult:{'fac>pol':.2},
+      why:'ลดความแรงของลูกศร โรงงาน→มลพิษ ซึ่งเป็นจุดที่ทำให้การเติบโตย้อนมาทำลายตัวเอง — นี่คือ leverage point'},
+   ] },
+];
+
+/* ───────────────────────── Simulation ───────────────────────── */
+const TMAX = 40, SPEED = 2.4;
+const key = l => l.from + '>' + l.to;
+function makeSim(level, ls, policy){
+  const x = {}; level.nodes.forEach(n => x[n.id] = 1);
+  const tk = {}; level.links.forEach(l => tk[key(l)] = l);
+  const L = ls.map(l => { const t = tk[key(l)] || {}; let g = t.gain || 1;
+    if (policy && policy.mult && policy.mult[key(l)]) g *= policy.mult[key(l)];
+    return {from:l.from, to:l.to, sign:l.sign, g, delay:!!l.delay, T:t.T || 4, d:[0,0,0]}; });
+  const hasIn = {}; L.forEach(l => hasIn[l.to] = true);
+  const ext = (policy && policy.ext) || {};
+  const sim = { x, t:0, hasIn, step(dt){
+    const inp = {};
+    for (const l of L){ let dev = x[l.from] - 1;
+      if (l.delay){ const k = dt / (l.T/3);
+        l.d[0] += (dev - l.d[0])*k; l.d[1] += (l.d[0] - l.d[1])*k; l.d[2] += (l.d[1] - l.d[2])*k; dev = l.d[2]; }
+      inp[l.to] = (inp[l.to] || 0) + l.sign * l.g * dev; }
+    for (const id in x) if (hasIn[id]) x[id] = clamp(x[id] + (1 + inp[id] + (ext[id]||0) - x[id]) * dt, 0, 3);
+    sim.t += dt; } };
+  return sim;
+}
+function headless(level, ls, policy, T = 80){
+  const s = makeSim(level, ls, policy);
+  if (level.shock) s.x[level.shock.id] = clamp(s.x[level.shock.id] + level.shock.delta, 0, 3);
+  let collapsed = false; const trace = [];
+  while (s.t < T){ s.step(.02);
+    if (s.t > 3) for (const id in s.x) if (s.x[id] <= .05 || s.x[id] >= 2.95) collapsed = true;
+    if (Math.round(s.t*50) % 50 === 0) trace.push({...s.x}); }
+  return {collapsed, trace};
+}
+function findLoops(ls){
+  const out = [], seen = new Set(), adj = {};
+  ls.forEach(l => (adj[l.from] = adj[l.from] || []).push(l));
+  const dfs = (start, cur, path, vis) => { for (const l of adj[cur] || []){
+    if (l.to === start){ const p = [...path, l], k = p.map(key).sort().join('|');
+      if (!seen.has(k)){ seen.add(k); out.push(p); } }
+    else if (!vis.has(l.to)){ vis.add(l.to); dfs(start, l.to, [...path, l], vis); vis.delete(l.to); } } };
+  Object.keys(adj).forEach(s => dfs(s, s, [], new Set([s])));
+  return out.map(p => ({links:p, neg:p.filter(l => l.sign < 0).length, type:p.filter(l => l.sign < 0).length % 2 ? 'B' : 'R'}));
+}
+
+/* ───────────────────────── Audio ───────────────────────── */
+const AU = {ctx:null, music:true, sfx:true, el:null, fileBad:false, timer:null, step:0, started:false};
+try { const p = JSON.parse(localStorage.getItem('loopIslandAudio') || '{}'); if (p.music === false) AU.music = false; if (p.sfx === false) AU.sfx = false; } catch(e){}
+function actx(){ if (!AU.ctx) AU.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (AU.ctx.state === 'suspended') AU.ctx.resume(); return AU.ctx; }
+function beep(f, t0, dur, type, vol, f2){ try { const c = actx(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(.02, dur/3)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + dur + .05); } catch(e){} }
+const fx = (f, t0, dur, type = 'triangle', vol = .14, f2) => { if (AU.sfx) beep(f, t0, dur, type, vol, f2); };
+const SFX = {
+  tap(){ fx(660, 0, .08, 'triangle', .1); },
+  select(){ fx(523, 0, .1); fx(659, .07, .12); },
+  plus(){ fx(523, 0, .12); fx(784, .1, .2); },
+  minus(){ fx(587, 0, .12); fx(392, .1, .2); },
+  del(){ fx(300, 0, .22, 'sawtooth', .07, 110); },
+  error(){ fx(196, 0, .16, 'square', .06); fx(165, .15, .24, 'square', .06); },
+  ok(){ [523,659,784].forEach((f, i) => fx(f, i*.09, .22)); },
+  win(){ [523,659,784,1047,1319].forEach((f, i) => fx(f, i*.11, .32, 'triangle', .16)); },
+  start(){ fx(220, 0, .35, 'sine', .12, 880); },
+  stop(){ fx(660, 0, .25, 'sine', .1, 220); },
+  up(){ fx(600, 0, .12, 'sine', .12, 950); },
+  down(){ fx(600, 0, .12, 'sine', .12, 330); },
+  hint(){ fx(988, 0, .1, 'sine', .1); fx(1319, .09, .22, 'sine', .1); },
+  collapse(){ fx(320, 0, .7, 'sawtooth', .07, 55); },
+};
+/* sound effects for the motion-graphic clip (only audible while the clip is playing, never while scrubbing) */
+const TH = {tl:null, open:false, seeking:false, stopAt:null, range:[0,null], ch:[], cur:-1};
+function noise(dur, f1, f2, vol){ if (!AU.sfx) return; try { const c = actx(), n = Math.floor(c.sampleRate*dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random()*2 - 1;
+  const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime; s.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.1;
+  f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur*.35); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(c.destination); s.start(t); s.stop(t + dur + .02); } catch(e){} }
+const MS = {
+  pop(i = 0){ const f = 392 * Math.pow(1.0595, [0,2,4,7,9,12,14,16,19,21][i % 10]); fx(f, 0, .13, 'sine', .17, f*1.5); },
+  whoosh(){ noise(.42, 350, 2600, .16); },
+  stamp(){ fx(150, 0, .16, 'sine', .3, 55); noise(.07, 2400, 900, .1); },
+  tick(){ fx(1500, 0, .035, 'square', .05); },
+  click(){ fx(950, 0, .03, 'square', .07); fx(520, .035, .05, 'square', .05); },
+  ding(){ fx(1319, 0, .9, 'sine', .13); fx(1976, 0, .6, 'sine', .06); },
+  rise(){ fx(330, 0, .42, 'triangle', .12, 880); },
+  fall(){ fx(700, 0, .45, 'triangle', .12, 230); },
+  shrink(){ fx(520, 0, .16, 'sine', .11, 260); },
+  hot(){ noise(.7, 3200, 6500, .09); fx(620, 0, .5, 'sawtooth', .045, 1150); },
+  cold(){ fx(1200, 0, .5, 'sine', .09, 380); fx(1800, .05, .4, 'sine', .04, 600); },
+  alarm(){ [0,1,2,3].forEach(k => fx(k % 2 ? 660 : 880, k*.16, .13, 'square', .06)); },
+  chord(){ [523,659,784,1047].forEach((f, i) => fx(f, i*.05, .8, 'triangle', .1)); },
+};
+Object.keys(MS).forEach(k => { const f = MS[k]; MS[k] = (...a) => { if (TH.open && !TH.seeking) f(...a); }; });
+/* music: uses "BG Music.mp3" next to this file; falls back to a generated ambient loop if the file is missing */
+const M_SCALE = [261.6,293.7,329.6,392,440,523.3,587.3,659.3], M_PAT = [0,2,4,2,5,4,2,1,0,2,4,7,5,4,2,4];
+function synthTick(){ beep(M_SCALE[M_PAT[AU.step % 16]], .05, 1.1, 'sine', .035);
+  if (AU.step % 8 === 0) beep(AU.step % 16 ? 174.6 : 130.8, .05, 3.8, 'triangle', .035); AU.step++; }
+function startSynth(){ if (!AU.timer && AU.music && AU.started) AU.timer = setInterval(synthTick, 460); }
+function setMusic(on){
+  AU.music = on; clearInterval(AU.timer); AU.timer = null;
+  if (!AU.el){ AU.el = new Audio('BG%20Music.mp3'); AU.el.loop = true; AU.el.volume = .28;
+    AU.el.addEventListener('error', () => { AU.fileBad = true; startSynth(); }); }
+  if (!on || !AU.started){ AU.el.pause(); return; }
+  if (AU.fileBad) startSynth(); else AU.el.play().catch(() => { AU.fileBad = true; startSynth(); });
+}
+function saveAudio(){ try { localStorage.setItem('loopIslandAudio', JSON.stringify({music:AU.music, sfx:AU.sfx})); } catch(e){} renderSnd(); }
+function renderSnd(){ $('#bMusic').classList.toggle('off', !AU.music); $('#bSfx').classList.toggle('off', !AU.sfx);
+  $('#bSfx').textContent = $('#thSfx').textContent = AU.sfx ? '🔊' : '🔇'; }
+$('#bMusic').onclick = () => { AU.started = true; setMusic(!AU.music); saveAudio(); };
+$('#bSfx').onclick = () => { AU.sfx = !AU.sfx; saveAudio(); SFX.tap(); };
+addEventListener('pointerdown', () => { if (!AU.started){ AU.started = true; setMusic(AU.music); } }, true);
+renderSnd();
+
+/* ───────────────────────── Three.js scene ───────────────────────── */
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xcfeef7, 60, 150);
+const camera = new THREE.PerspectiveCamera(42, 1, .5, 400);
+const cam = {theta:.35, phi:.95, r:39, target:new THREE.Vector3(0, 1.2, 2.5)};
+scene.add(new THREE.HemisphereLight(0xffffff, 0x7fb8a8, .85));
+const sun = new THREE.DirectionalLight(0xfff3d6, .95);
+sun.position.set(18, 30, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left:-24, right:24, top:24, bottom:-24, near:1, far:90});
+scene.add(sun);
+
+const matCache = {};
+const mat = (color, o = {}) => { const k = color + JSON.stringify(o);
+  return matCache[k] || (matCache[k] = new THREE.MeshStandardMaterial({color, flatShading:true, roughness:.9, metalness:0, ...o})); };
+const mesh = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o; };
+const LAND_Y = 1.0;
+
+// sea
+const seaGeo = new THREE.PlaneGeometry(320, 320, 64, 64); seaGeo.rotateX(-Math.PI/2);
+const sea = new THREE.Mesh(seaGeo, mat('#35b6cf', {transparent:true, opacity:.93, roughness:.5}));
+sea.receiveShadow = true; scene.add(sea);
+const seaBase = seaGeo.attributes.position.array.slice();
+// island
+(function island(){
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(10.4, 12.2, 1.8, 30), mat('#f3dfa6'), 0, -.3, 0));
+  g.add(mesh(new THREE.CylinderGeometry(8.8, 9.5, .45, 30), mat('#7fcf73'), 0, LAND_Y - .225, 0));
+  g.add(mesh(new THREE.ConeGeometry(3.4, 3.2, 7), mat('#5fb562'), -.5, LAND_Y + 1.6, -5.6));
+  g.add(mesh(new THREE.ConeGeometry(2.2, 2.1, 6), mat('#6cc06a'), 2.6, LAND_Y + 1.05, -6.2));
+  [[-7.3,-2.6],[7.4,-3.6],[-6.6,3.6],[-3.6,-7.2],[5.4,-6.6],[7.9,1.2]].forEach(([x,z],i) => {
+    const p = new THREE.Group(); p.position.set(x, LAND_Y, z);
+    const trunk = mesh(new THREE.CylinderGeometry(.1, .16, 1.9, 5), mat('#9a6b3f'), 0, .95, 0); trunk.rotation.z = .12*(i%2?1:-1); p.add(trunk);
+    for (let k = 0; k < 5; k++){ const leaf = mesh(new THREE.ConeGeometry(.28, 1.3, 4), mat('#2f9e58'), 0, 1.95, 0);
+      leaf.rotation.set(0, k*1.256, 1.95); leaf.translateY(-.55); p.add(leaf); }
+    g.add(p); });
+  [[9.6,-2],[-9.4,1.5],[2,9.6],[-4,9.3]].forEach(([x,z]) => g.add(mesh(new THREE.DodecahedronGeometry(.5, 0), mat('#b9b3a6'), x, .65, z)));
+  scene.add(g);
+})();
+
+/* visuals for each variable type */
+const GRID9 = [4,0,8,2,6,1,7,3,5].map(i => [(i%3-1)*1.05, (Math.floor(i/3)-1)*1.05]);
+const GRID6 = [[-.7,-.55],[.7,.55],[.7,-.55],[-.7,.55],[-2.1,0],[2.1,0]];
+const RING8 = [...Array(8)].map((_,i) => [Math.cos(i*2.4)*1.35, Math.sin(i*2.4)*1.35]);
+const HOUSE_COL = ['#fff3e0','#ffe1c4','#fde4ec','#e3f2fd','#f1f8e9'];
+const VIS = {
+  house:{max:9, slots:GRID9, make(i){ const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(.72,.6,.72), mat(HOUSE_COL[i%5]), 0, .3, 0));
+    const r = mesh(new THREE.ConeGeometry(.66,.5,4), mat('#e76f51'), 0, .85, 0); r.rotation.y = Math.PI/4; g.add(r); return g; }},
+  balloon:{max:8, slots:RING8, base(){ const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(1.3,.9,1.1), mat('#ffffff'), 0, .45, 0));
+    g.add(mesh(new THREE.BoxGeometry(.5,.14,.05), mat('#ef476f'), 0, .55, .58));
+    g.add(mesh(new THREE.BoxGeometry(.14,.5,.05), mat('#ef476f'), 0, .55, .58)); return g; },
+    make(i){ const g = new THREE.Group();
+    g.add(mesh(new THREE.SphereGeometry(.3, 8, 6), mat(['#ff70a6','#ff9770','#ffd670','#70d6ff'][i%4]), 0, 1.6, 0));
+    g.add(mesh(new THREE.CylinderGeometry(.015,.015,1.3,4), mat('#888'), 0, .65, 0)); return g; },
+    anim(o, t){ o.rotation.z = Math.sin(t*1.5 + o.userData.ph)*.12; }},
+  fish:{max:9, sea:true, slots:GRID9.map(([x,z]) => [x*1.25, z*1.25]), make(){ const g = new THREE.Group(), b = new THREE.Group();
+    const body = mesh(new THREE.SphereGeometry(.34, 8, 6), mat('#ff8c42'), 0, 0, 0); body.scale.set(1.5,.8,.5); b.add(body);
+    const tail = mesh(new THREE.ConeGeometry(.24,.4,4), mat('#ffb26b'), -.62, 0, 0); tail.rotation.z = -Math.PI/2; tail.scale.z = .3; b.add(tail);
+    g.add(b); g.userData.body = b; return g; },
+    anim(o, t){ const p = t*1.7 + o.userData.ph, b = o.userData.body; b.position.y = -.45 + Math.max(0, Math.sin(p))*1.5; b.rotation.z = Math.cos(p)*.9; }},
+  boat:{max:9, sea:true, slots:GRID9.map(([x,z]) => [x*1.35, z*1.35]), make(i){ const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(1.1,.26,.46), mat('#a8683a'), 0, .12, 0));
+    g.add(mesh(new THREE.CylinderGeometry(.03,.03,.95,4), mat('#6b4423'), 0, .7, 0));
+    const s = mesh(new THREE.ConeGeometry(.36,.7,3), mat('#ffffff'), .16, .78, 0); s.scale.z = .12; g.add(s);
+    g.rotation.y = i*.9; return g; },
+    anim(o, t){ o.position.y = Math.sin(t*1.4 + o.userData.ph)*.07; o.rotation.z = Math.sin(t*1.1 + o.userData.ph)*.06; }},
+  crate:{max:9, slots:GRID9.map(([x,z]) => [x*.75, z*.75]), make(){ const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(.6,.45,.6), mat('#c98f52'), 0, .225, 0));
+    const f = mesh(new THREE.SphereGeometry(.2, 6, 5), mat('#ff8c42'), 0, .5, 0); f.scale.set(1.3,.5,.6); g.add(f); return g; }},
+  factory:{max:6, slots:GRID6, make(){ const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(1.15,.7,.85), mat('#8d99ae'), 0, .35, 0));
+    g.add(mesh(new THREE.BoxGeometry(1.15,.2,.4), mat('#6c757d'), 0, .8, -.2));
+    g.add(mesh(new THREE.CylinderGeometry(.11,.14,1,6), mat('#d1495b'), .35, 1.1, .2)); return g; }},
+  smog:{max:9, float:3.1, slots:GRID9.map(([x,z]) => [x*.8, z*.8]), make(i){
+    const o = mesh(new THREE.IcosahedronGeometry(.62, 0), mat('#5b4a6b', {transparent:true, opacity:.92}), 0, (i%3)*.35, 0); o.receiveShadow = false; return o; },
+    anim(o, t){ o.position.y = o.userData.y0 + Math.sin(t*.9 + o.userData.ph)*.2; o.rotation.y = t*.3 + o.userData.ph; }},
+};
+
+/* ───────────────────────── Game state ───────────────────────── */
+let levelIdx = 0, level = LEVELS[0];
+let nodes = [], nodeById = {}, links = [], loopBadges = [];
+let mode = 'build';            // build | quiz | policy | learned
+let selected = null, sim = null, running = false, series = null, policy = null, policyIdx = -1;
+let quizLoops = [], quizIdx = 0, hintIdx = 0, policyVerdicts = {};
+const levelRoot = new THREE.Group(); scene.add(levelRoot);
+const labelsEl = $('#labels');
+let done = []; try { done = JSON.parse(localStorage.getItem('loopIslandDone') || '[]'); } catch(e){}
+const saveDone = () => { try { localStorage.setItem('loopIslandDone', JSON.stringify(done)); } catch(e){} };
+const nm = id => nodeById[id].def.name;
+
+const selRing = mesh(new THREE.TorusGeometry(2.1, .09, 6, 40), new THREE.MeshBasicMaterial({color:0xff9f1c}));
+selRing.rotation.x = Math.PI/2; selRing.castShadow = false; selRing.visible = false; scene.add(selRing);
+
+function loadLevel(i){
+  levelIdx = i; level = LEVELS[i];
+  while (levelRoot.children.length) levelRoot.remove(levelRoot.children[0]);
+  labelsEl.innerHTML = '';
+  nodes = []; nodeById = {}; links = []; loopBadges = []; selected = null; selRing.visible = false;
+  mode = 'build'; policy = null; policyIdx = -1; policyVerdicts = {}; hintIdx = 0;
+  resetSim(); $('#quiz').classList.add('hidden');
+  level.nodes.forEach(def => {
+    const v = VIS[def.vis], baseY = v.sea ? 0 : LAND_Y, g = new THREE.Group();
+    g.position.set(def.pos[0], baseY + (v.float || 0), def.pos[1]);
+    if (v.sea){ const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({color:0x8fe3ee, transparent:true, opacity:.45}));
+      pool.rotation.x = -Math.PI/2; pool.position.y = .16; g.add(pool); }
+    if (v.base) g.add(v.base());
+    const subs = [];
+    for (let k = 0; k < v.max; k++){ const o = v.make(k); o.position.x += v.slots[k][0]; o.position.z += v.slots[k][1];
+      o.userData.ph = k*1.7; o.userData.s = 0; o.userData.y0 = o.position.y; o.visible = false; g.add(o); subs.push(o); }
+    levelRoot.add(g);
+    const el = document.createElement('div'); el.className = 'nlabel';
+    el.innerHTML = `<button class="bump dn" aria-label="ลด">▼</button><div class="nl-main">${def.icon} ${def.name}<span class="tr"></span><div class="bar"><i style="background:${def.color}"></i></div></div><button class="bump up" aria-label="เพิ่ม">▲</button>`;
+    el.querySelector('.dn').onclick = () => bump(def.id, -1);
+    el.querySelector('.up').onclick = () => bump(def.id, 1);
+    labelsEl.appendChild(el);
+    const anchor = new THREE.Vector3(def.pos[0], baseY + (v.float || 0) + 1.1, def.pos[1]);
+    const n = {def, vis:v, group:g, subs, el, anchor, labelPos:anchor.clone().setY(anchor.y + 1.9), lag:1,
+               tr:el.querySelector('.tr'), barEl:el.querySelector('.bar i')};
+    nodes.push(n); nodeById[def.id] = n;
+  });
+  renderDots(); renderMission(); renderLegend(); updateButtons();
+}
+
+/* links */
+function addLink(from, to, sign, delay){
+  let l = links.find(x => x.from === from && x.to === to);
+  if (!l){ l = {from, to}; links.push(l);
+    l.badge = document.createElement('button'); l.badge.onclick = () => { if (mode !== 'quiz') linkDialog(l.from, l.to, l); };
+    labelsEl.appendChild(l.badge); }
+  l.sign = sign; l.delay = !!delay; buildLinkMesh(l); clearLoopBadges(); resetSim();
+}
+function removeLink(l){ levelRoot.remove(l.group); l.badge.remove(); links = links.filter(x => x !== l); clearLoopBadges(); resetSim(); }
+function buildLinkMesh(l){
+  if (l.group) levelRoot.remove(l.group);
+  const a = nodeById[l.from].anchor, b = nodeById[l.to].anchor;
+  const dir = b.clone().sub(a); dir.y = 0; const dist = dir.length(); dir.normalize();
+  const side = new THREE.Vector3(dir.z, 0, -dir.x);
+  const s = a.clone().addScaledVector(dir, 1.3).addScaledVector(side, .5);
+  const e = b.clone().addScaledVector(dir, -1.3).addScaledVector(side, .5);
+  const mid = s.clone().add(e).multiplyScalar(.5).addScaledVector(side, 1.1); mid.y += 1.8 + dist*.2;
+  l.curve = new THREE.QuadraticBezierCurve3(s, mid, e);
+  const col = l.sign > 0 ? 0x2477e6 : 0xe5533a;
+  l.mat = new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:.25, roughness:.6, transparent:true});
+  const g = new THREE.Group();
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(l.curve, 28, .1, 7), l.mat); tube.castShadow = true; g.add(tube);
+  const head = new THREE.Mesh(new THREE.ConeGeometry(.32, .8, 10), l.mat);
+  head.position.copy(e); head.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), l.curve.getTangent(1).normalize()); g.add(head);
+  l.dots = [0,1,2].map(() => { const d = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), new THREE.MeshBasicMaterial({color:0xffffff})); d.visible = false; g.add(d); return d; });
+  l.group = g; l.mid = l.curve.getPoint(.5); levelRoot.add(g);
+  l.badge.className = 'lbadge ' + (l.sign > 0 ? 'p' : 'm');
+  l.badge.textContent = (l.sign > 0 ? '+' : '−') + (l.delay ? ' ⏳' : '');
+}
+function clearLoopBadges(){ loopBadges.forEach(b => b.el.remove()); loopBadges = []; links.forEach(l => { l.hl = false; l.dim = false; }); }
+
+/* ───────────────────────── Simulation control ───────────────────────── */
+function resetSim(){ sim = null; running = false; series = null; document.body.classList.remove('sim-on');
+  $('#graphBox').classList.add('hidden'); updateButtons(); }
+function startSim(silent){
+  if (!links.length){ SFX.error(); toast('ยังไม่มีลูกศรให้จำลอง ลองลากเชื่อมตัวแปรก่อน'); return; }
+  if (silent !== true) SFX.start();
+  sim = makeSim(level, links, policy);
+  if (level.shock) sim.x[level.shock.id] = clamp(sim.x[level.shock.id] + level.shock.delta, 0, 3);
+  series = {t:[], v:{}}; level.nodes.forEach(n => series.v[n.id] = []);
+  record(); running = true; document.body.classList.add('sim-on'); $('#graphBox').classList.remove('hidden');
+  sizeGraph(); updateButtons();
+  if (innerWidth <= 760 && mode === 'build') $('#mission').classList.add('min');
+}
+function record(){ series.t.push(sim.t); for (const id in sim.x) series.v[id].push(sim.x[id]); }
+function bump(id, d){ if (!sim) return; d > 0 ? SFX.up() : SFX.down(); sim.x[id] = clamp(sim.x[id] + d*.4, 0, 3);
+  if (!running && sim.t < TMAX){ running = true; updateButtons(); } }
+function onSimEnd(){ updateButtons(); if (mode === 'policy' || (mode === 'learned' && level.policies)) showVerdict(); }
+function updateButtons(){
+  $('#bSim').textContent = running ? '⏸ หยุด' : (sim && sim.t < TMAX ? '▶ เล่นต่อ' : (sim ? '▶ จำลองอีกครั้ง' : '▶ จำลอง'));
+  $('#simState').textContent = sim ? (running ? 'กำลังจำลอง…' : (sim.t >= TMAX ? 'จบการจำลอง' : 'หยุดชั่วคราว')) : '';
+  $('#bCheck').classList.toggle('hidden', mode !== 'build');
+  $('#bHint').classList.toggle('hidden', mode !== 'build');
+  $('#toolbar').classList.toggle('hidden', mode === 'quiz');
+}
+$('#bSim').onclick = () => { if (running){ SFX.tap(); running = false; updateButtons(); }
+  else if (sim && sim.t < TMAX){ SFX.tap(); running = true; updateButtons(); } else startSim(); };
+$('#bReset').onclick = () => {
+  SFX.stop();
+  if (sim){ resetSim(); toast(mode === 'build' ? 'รีเซ็ตการจำลองแล้ว — กดอีกครั้งเพื่อล้างลูกศรทั้งหมด' : 'รีเซ็ตการจำลองแล้ว'); }
+  else if (mode === 'build'){ const n = links.length; [...links].forEach(removeLink); setSelected(null);
+    toast(n ? `ล้างลูกศรทั้ง ${n} เส้นแล้ว เริ่มต่อใหม่ได้เลย` : 'ยังไม่มีลูกศรให้ล้าง'); }
+  else toast('ไม่มีการจำลองที่กำลังทำงานอยู่'); };
+$('#bHint').onclick = () => {
+  const have = new Set(links.map(key)), miss = level.links.filter(l => !have.has(key(l)));
+  SFX.hint();
+  if (!miss.length){ toast('มีลูกศรครบแล้ว ลองกด “ตรวจคำตอบ” ดูว่าขั้วถูกไหม'); return; }
+  toast('💡 ' + miss[hintIdx++ % miss.length].hint, 4200); };
+$('#bCheck').onclick = checkAnswer;
+
+function checkAnswer(){
+  const tmap = new Map(level.links.map(l => [key(l), l])); let bad = null;
+  for (const l of links){ const t = tmap.get(key(l));
+    if (!t) bad = {l, msg:`ลูกศร “${nm(l.from)} → ${nm(l.to)}” ไม่อยู่ในเรื่องเล่า — ลองอ่านอีกครั้ง หรือทิศอาจกลับด้าน`};
+    else if (t.sign !== l.sign) bad = {l, msg:`ลองคิดใหม่: ถ้า “${nm(l.from)}” เพิ่มขึ้น “${nm(l.to)}” จะเพิ่มขึ้นหรือลดลง?`};
+    else if (!!t.delay !== !!l.delay) bad = {l, msg: t.delay ? `ผลของ “${nm(l.from)}” ต่อ “${nm(l.to)}” เกิดขึ้นทันทีจริงหรือ? แตะป้ายลูกศรเพื่อใส่ ⏳ Delay` : `ลูกศร “${nm(l.from)} → ${nm(l.to)}” ไม่ได้มีความล่าช้า ลองหาเส้นที่ “ใช้เวลานาน”`};
+    if (bad) break; }
+  if (bad){ SFX.error(); bad.l.badge.classList.remove('bad'); void bad.l.badge.offsetWidth; bad.l.badge.classList.add('bad'); toast(bad.msg, 4200); return; }
+  const missing = level.links.length - links.length;
+  if (missing > 0){ SFX.error(); toast(links.length ? `ที่สร้างมาถูกทั้งหมด 👍 แต่ยังขาดอีก ${missing} ลูกศร` : 'ยังไม่มีลูกศรเลย ลองลากจากตัวแปรหนึ่งไปอีกตัวแปรหนึ่ง'); return; }
+  toast('ถูกต้องทุกลูกศร! 🎉', 1800, true); SFX.ok();
+  resetSim(); selected = null;
+  quizLoops = findLoops(links); quizIdx = 0;
+  if (quizLoops.length){ mode = 'quiz'; updateButtons(); showQuiz(); } else complete();
+}
+
+/* quiz: R or B */
+function loopText(lp){ return lp.links.map(l => nm(l.from)).concat(nm(lp.links[0].from)).join(' → '); }
+function showQuiz(){
+  const lp = quizLoops[quizIdx], q = $('#quiz');
+  links.forEach(l => { l.hl = lp.links.includes(l); l.dim = !l.hl; });
+  q.classList.remove('hidden');
+  q.innerHTML = `<h3>🔎 พบวงจร${quizLoops.length > 1 ? ` (${quizIdx+1}/${quizLoops.length})` : ''}</h3>
+    <p>${loopText(lp)}<br>วงจรที่กำลังเรืองแสงอยู่นี้ เป็นวงจรแบบใด?</p><div id="qfb"></div>
+    <div class="qrow"><button class="qR" data-a="R">R<small>Reinforcing · เสริมแรง</small></button>
+    <button class="qB" data-a="B">B<small>Balancing · สร้างสมดุล</small></button></div>`;
+  q.querySelectorAll('.qrow button').forEach(b => b.onclick = () => {
+    const fb = $('#qfb'), rule = `วงจรนี้มีลูกศรขั้ว − อยู่ <b>${lp.neg} เส้น</b> (${lp.neg % 2 ? 'เลขคี่' : 'เลขคู่'})`;
+    if (b.dataset.a === lp.type){ SFX.ok();
+      fb.className = 'fb ok'; fb.innerHTML = `✅ ถูกต้อง! ${rule} → <b>${lp.type === 'R' ? 'Reinforcing (R)' : 'Balancing (B)'}</b>`;
+      q.querySelector('.qrow').innerHTML = `<button class="${lp.type === 'R' ? 'qR' : 'qB'}" id="qnext">ต่อไป ▶</button>`;
+      addLoopBadge(lp);
+      $('#qnext').onclick = () => { if (++quizIdx < quizLoops.length) showQuiz(); else { q.classList.add('hidden'); links.forEach(l => { l.hl = false; l.dim = false; }); afterQuiz(); } };
+    } else { SFX.error(); fb.className = 'fb no'; fb.innerHTML = `ยังไม่ใช่ — เคล็ดลับ: นับจำนวนลูกศรขั้ว − ในวงจร ถ้าเป็น<b>เลขคู่ (หรือ 0)</b> คือ R ถ้าเป็น<b>เลขคี่</b>คือ B`; }
+  });
+}
+function addLoopBadge(lp){
+  const c = new THREE.Vector3(); lp.links.forEach(l => c.add(l.mid)); c.multiplyScalar(1/lp.links.length); c.y += 2.6;
+  const idx = loopBadges.filter(b => b.type === lp.type).length + 1;
+  const el = document.createElement('div'); el.className = 'loopbadge ' + lp.type;
+  el.innerHTML = `${lp.type}${quizLoops.length > 1 ? idx : ''}<small>${lp.type === 'R' ? 'เสริมแรง' : 'สร้างสมดุล'}</small>`;
+  labelsEl.appendChild(el); loopBadges.push({el, pos:c, type:lp.type});
+}
+function afterQuiz(){
+  if (level.policies){ mode = 'policy'; policy = null; policyIdx = -1; renderMission(); updateButtons(); startSim(); }
+  else complete();
+}
+function complete(){
+  mode = 'learned'; if (!done.includes(levelIdx)){ done.push(levelIdx); saveDone(); }
+  renderDots(); renderMission(); updateButtons(); setTimeout(SFX.win, 350); if (!sim) startSim(true);
+}
+
+/* level 5 policies */
+function choosePolicy(i){ SFX.tap(); policyIdx = i; policy = level.policies[i]; resetSim(); renderMission(); startSim(); }
+function showVerdict(){
+  const v = $('#verdict'); if (!v) return;
+  const res = headless(level, links, policy);
+  if (policyIdx < 0){ v.className = 'verdict badv'; v.innerHTML = '⚠️ <b>ถ้าไม่ทำอะไร</b> เกาะจะเติบโตแล้วพังสลับกันรุนแรงขึ้นเรื่อย ๆ (boom & bust) — ลองเลือกนโยบายด้านบน'; return; }
+  policyVerdicts[policyIdx] = !res.collapsed; res.collapsed ? SFX.collapse() : SFX.win();
+  v.className = 'verdict ' + (res.collapsed ? 'badv' : 'good');
+  v.innerHTML = (res.collapsed ? '❌ <b>เกาะยังไม่รอด</b> — ' : '✅ <b>เกาะกลับสู่สมดุลอย่างยั่งยืน!</b> — ') + policy.why;
+  if (!res.collapsed && mode === 'policy'){ mode = 'learned'; if (!done.includes(levelIdx)){ done.push(levelIdx); saveDone(); } renderDots(); renderMission(); showVerdict(); }
+}
+
+/* ───────────────────────── UI rendering ───────────────────────── */
+function renderDots(){
+  $('#dots').innerHTML = LEVELS.map((_, i) => `<button class="${i === levelIdx ? 'cur' : ''} ${done.includes(i) ? 'done' : ''}" data-i="${i}" title="${LEVELS[i].concept}">${done.includes(i) && i !== levelIdx ? '✓' : i+1}</button>`).join('');
+  $('#dots').querySelectorAll('button').forEach(b => b.onclick = () => { SFX.tap(); loadLevel(+b.dataset.i); });
+}
+function renderMission(){
+  const m = $('#mission'), head = `<div class="mhead"><span class="tag">ด่าน ${levelIdx+1}/${LEVELS.length} · ${level.concept}</span><button id="mtoggle" aria-label="ย่อ/ขยาย">▾</button></div>`;
+  const chips = `<div class="chips"><div class="chip"><i class="p">+</i>เหตุเพิ่ม → ผลเพิ่ม (ไปทางเดียวกัน)</div><div class="chip"><i class="m">−</i>เหตุเพิ่ม → ผลลด (สวนทาง)</div>${level.allowDelay ? '<div class="chip"><i class="d">⏳</i>Delay: ผลเกิดขึ้นช้า</div>' : ''}</div>`;
+  let body;
+  if (mode === 'policy' || (mode === 'learned' && level.policies)){
+    body = `<h2>${mode === 'learned' ? '✅ กู้เกาะสำเร็จ!' : '🧭 เลือกนโยบายกู้เกาะ'}</h2>
+      <p>วงจร R ทำให้เกาะโตเร็ว แต่วงจร B ผ่านมลพิษและปลาย้อนมาฉุดแรงเกินไป เกาะจึงเหวี่ยงขึ้นลง — จะแทรกแซงที่จุดไหนดี?</p>
+      <div id="verdict" class="verdict" style="background:#f1f5f8">⏳ ดูกราฟจนจบการจำลองเพื่อดูผล…</div>
+      ${level.policies.map((p, i) => `<button class="policy ${i === policyIdx ? 'on' : ''}" data-p="${i}">${p.name}${i in policyVerdicts ? (policyVerdicts[i] ? ' ✅' : ' ❌') : ''}<small>${p.desc}</small></button>`).join('')}
+      ${mode === 'learned' ? `<p class="learn" style="margin-top:10px">${level.learn}</p><button class="btn go wide" id="bNext">🏁 ดูสรุปทั้งหมด</button>` : ''}`;
+  } else if (mode === 'learned'){
+    body = `<h2>✅ ผ่านด่าน: ${level.title}</h2><p class="learn">${level.learn}</p><p>🧪 <b>ลองเล่นดู:</b> ${level.tryText}</p>
+      <button class="btn go wide" id="bNext">ด่านต่อไป ▶</button>`;
+  } else {
+    body = `<h2>${level.title}</h2><p class="story">📖 ${level.story}</p><p class="task">🎯 ${level.task}</p>${chips}
+      <button class="btn wide clipbtn" id="bClip">🎬 ดูคลิปอธิบาย: ${level.concept}</button>`;
+  }
+  m.innerHTML = head + body; m.classList.remove('min'); m.scrollTop = 0;
+  $('#mtoggle').onclick = () => m.classList.toggle('min');
+  m.querySelectorAll('.policy').forEach(b => b.onclick = () => choosePolicy(+b.dataset.p));
+  const cb = $('#bClip'); if (cb) cb.onclick = () => openTheater(CLIP_RANGE[levelIdx][0], CLIP_RANGE[levelIdx][1]);
+  const nx = $('#bNext'); if (nx) nx.onclick = () => levelIdx + 1 < LEVELS.length ? loadLevel(levelIdx + 1) : finalModal();
+}
+function renderLegend(){ $('#legend').innerHTML = level.nodes.map(n => `<span><i style="background:${n.color}"></i>${n.name}</span>`).join(''); }
+let toastT; function toast(msg, ms = 3200, good){ const t = $('#toast'); t.innerHTML = msg; t.className = 'show' + (good ? ' good' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = '', ms); }
+function openModal(html){ $('#sheet').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeModal(){ $('#modal').classList.add('hidden'); }
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && $('#sheet').dataset.lock !== '1') closeModal(); });
+
+function linkDialog(from, to, existing){
+  const a = nodeById[from].def, b = nodeById[to].def;
+  $('#sheet').dataset.lock = '';
+  openModal(`<h3>${a.icon} ${a.name} → ${b.icon} ${b.name}</h3>
+    <p>ถ้า <b>${a.name}</b> เพิ่มขึ้น แล้ว <b>${b.name}</b> จะ…</p>
+    <div class="choices"><button class="plus ${existing && existing.sign > 0 ? 'cur' : ''}" data-s="1">▲ เพิ่มขึ้นตาม<small>ขั้ว + · ไปทางเดียวกัน</small></button>
+    <button class="minus ${existing && existing.sign < 0 ? 'cur' : ''}" data-s="-1">▼ ลดลง<small>ขั้ว − · สวนทาง</small></button></div>
+    ${level.allowDelay ? `<label class="dl"><input type="checkbox" id="dl" ${existing && existing.delay ? 'checked' : ''}> ⏳ ผลเกิดขึ้นช้า ต้องใช้เวลา (Delay)</label>` : ''}
+    <div class="row">${existing ? '<button class="btn danger" id="dDel">🗑 ลบลูกศร</button>' : ''}<button class="btn ghost" id="dCancel">ยกเลิก</button></div>`);
+  $('#sheet').querySelectorAll('.choices button').forEach(btn => btn.onclick = () => { +btn.dataset.s > 0 ? SFX.plus() : SFX.minus(); addLink(from, to, +btn.dataset.s, $('#dl') && $('#dl').checked); closeModal(); });
+  $('#dCancel').onclick = () => { SFX.tap(); closeModal(); };
+  if (existing) $('#dDel').onclick = () => { SFX.del(); removeLink(existing); closeModal(); };
+}
+function introModal(){
+  $('#sheet').dataset.lock = '1';
+  openModal(`<h1>🏝️ Loop <span>Island</span></h1>
+    <p>เรียนรู้ <b>Causal Loop Diagram (CLD)</b> ด้วยการต่อวงจรเหตุ–ผลบนเกาะ แล้วดูว่าเกาะจะเปลี่ยนไปอย่างไร</p>
+    <ol><li><b>อ่านเรื่องเล่า</b>ของแต่ละด่านที่การ์ดด้านซ้าย</li>
+    <li><b>ลาก</b>จากตัวแปรต้นเหตุไปยังตัวแปรผล (หรือแตะทีละตัว) แล้วเลือกขั้ว <b style="color:var(--plus)">+</b> หรือ <b style="color:var(--minus)">−</b></li>
+    <li>กด <b>▶ จำลอง</b> เพื่อดูพฤติกรรมของระบบ และ <b>✔ ตรวจคำตอบ</b> เมื่อพร้อม</li></ol>
+    <p>ลากพื้นที่ว่างเพื่อหมุนมุมมอง · เลื่อนล้อเมาส์หรือถ่างนิ้วเพื่อซูม</p>
+    <button class="btn wide clipbtn" id="bIntroClip">🎬 ดูคลิปอธิบาย CLD ก่อน (ประมาณ 2 นาที)</button>
+    <button class="btn go wide" id="bStart">เริ่มเล่น ▶</button>`);
+  $('#bStart').onclick = () => { SFX.ok(); closeModal(); };
+  $('#bIntroClip').onclick = () => { closeModal(); openTheater(0, null); };
+}
+function finalModal(){
+  $('#sheet').dataset.lock = '';
+  openModal(`<h3>🏁 สรุป: อ่าน CLD ให้เป็นใน 5 ข้อ</h3>
+    <table class="sum">
+    <tr><td>ลูกศร</td><td>บอกว่าตัวแปรหนึ่ง “เป็นเหตุ” ให้อีกตัวแปรเปลี่ยน</td></tr>
+    <tr><td>ขั้ว + / −</td><td>+ เปลี่ยนไปทางเดียวกัน · − เปลี่ยนสวนทางกัน</td></tr>
+    <tr><td>R loop</td><td>จำนวนขั้ว − เป็นเลขคู่ → ขยายผลแบบทวีคูณ (โต หรือ ดิ่ง)</td></tr>
+    <tr><td>B loop</td><td>จำนวนขั้ว − เป็นเลขคี่ → ดึงระบบกลับเข้าสู่สมดุล</td></tr>
+    <tr><td>Delay</td><td>ผลที่มาช้าทำให้ระบบแกว่ง และทำให้คนแก้ปัญหาเกินหรือขาด</td></tr>
+    <tr><td>Leverage</td><td>แก้ที่โครงสร้างของวงจร ได้ผลกว่าแก้ที่อาการปลายเหตุ</td></tr>
+    </table>
+    <p>ลองนำไปเขียน CLD ของปัญหาใกล้ตัว เช่น การอ่านหนังสือสอบ ความเครียด หรือรถติดหน้ามหาวิทยาลัย</p>
+    <div class="row"><button class="btn ghost" id="fClose">กลับไปที่เกาะ</button><button class="btn primary" id="fAgain">เล่นใหม่ตั้งแต่ด่าน 1</button></div>`);
+  $('#fClose').onclick = closeModal; $('#fAgain').onclick = () => { closeModal(); loadLevel(0); };
+}
+
+/* ───────────────────────── Graph ───────────────────────── */
+const gc = $('#graph'), gx = gc.getContext('2d');
+function sizeGraph(){ const r = gc.getBoundingClientRect(), d = Math.min(devicePixelRatio, 2); gc.width = r.width*d; gc.height = r.height*d; gx.setTransform(d,0,0,d,0,0); }
+function drawGraph(){
+  if (!series) return; const W = gc.clientWidth, H = gc.clientHeight, pl = 26, pr = 6, pt = 6, pb = 16;
+  const X = t => pl + t/TMAX*(W-pl-pr), Y = v => pt + (1 - v/3)*(H-pt-pb);
+  gx.clearRect(0,0,W,H); gx.font = '10px Prompt, sans-serif'; gx.fillStyle = '#7b8f9e'; gx.strokeStyle = '#dbe6ee'; gx.lineWidth = 1;
+  gx.strokeRect(pl, pt, W-pl-pr, H-pt-pb);
+  gx.setLineDash([4,4]); gx.beginPath(); gx.moveTo(pl, Y(1)); gx.lineTo(W-pr, Y(1)); gx.strokeStyle = '#9fb3c1'; gx.stroke(); gx.setLineDash([]);
+  gx.textAlign = 'right'; gx.fillText('มาก', pl-3, Y(3)+9); gx.fillText('ปกติ', pl-3, Y(1)+3); gx.fillText('0', pl-3, Y(0));
+  gx.textAlign = 'center'; gx.fillText('เวลา →', (W+pl)/2, H-3);
+  gx.lineWidth = 2.4; gx.lineJoin = 'round';
+  level.nodes.forEach(n => { const a = series.v[n.id]; gx.strokeStyle = n.color; gx.beginPath();
+    a.forEach((v, i) => i ? gx.lineTo(X(series.t[i]), Y(v)) : gx.moveTo(X(series.t[i]), Y(v))); gx.stroke(); });
+}
+
+/* ───────────────────────── Input ───────────────────────── */
+const proj = new THREE.Vector3();
+function toScreen(v){ proj.copy(v).project(camera); return {x:(proj.x*.5+.5)*innerWidth, y:(-proj.y*.5+.5)*innerHeight, ok:proj.z < 1}; }
+function nodeAt(x, y){ let best = null, bd = 62;
+  for (const n of nodes) for (const p of [n.anchor, n.labelPos]){ const s = toScreen(p), d = Math.hypot(s.x - x, s.y - y); if (s.ok && d < bd){ bd = d; best = n; } }
+  return best; }
+const pts = new Map(); let drag = null, orbit = false, pinch = 0;
+const rub = $('#rubber'), rubLine = rub.querySelector('line');
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pts.size === 2){ drag = null; rub.classList.add('hidden'); orbit = false; const [a,b] = [...pts.values()]; pinch = Math.hypot(a.x-b.x, a.y-b.y); return; }
+  const n = mode !== 'quiz' ? nodeAt(e.clientX, e.clientY) : null;
+  if (n) drag = {src:n, sx:e.clientX, sy:e.clientY, moved:false}; else orbit = true;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2){ const [a,b] = [...pts.values()], d = Math.hypot(a.x-b.x, a.y-b.y); if (pinch) cam.r = clamp(cam.r * pinch/d, 18, 70); pinch = d; return; }
+  if (drag){ if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    if (drag.moved){ const s = toScreen(drag.src.anchor); rub.classList.remove('hidden');
+      rubLine.setAttribute('x1', s.x); rubLine.setAttribute('y1', s.y); rubLine.setAttribute('x2', e.clientX); rubLine.setAttribute('y2', e.clientY); } }
+  else if (orbit){ cam.theta -= dx*.006; cam.phi = clamp(cam.phi - dy*.005, .35, 1.42); }
+});
+const endPtr = e => {
+  pts.delete(e.pointerId); pinch = 0; orbit = false; rub.classList.add('hidden');
+  if (!drag) return; const d = drag; drag = null;
+  const tgt = nodeAt(e.clientX, e.clientY);
+  if (tgt && tgt !== d.src) openLink(d.src, tgt);
+  else if (tgt === d.src && !d.moved){ if (selected && selected !== d.src) openLink(selected, d.src); else setSelected(selected === d.src ? null : d.src); }
+};
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.r = clamp(cam.r * (1 + Math.sign(e.deltaY)*.08), 18, 70); }, {passive:false});
+function setSelected(n){ selected = n; nodes.forEach(k => k.el.classList.toggle('sel', k === n)); selRing.visible = !!n;
+  if (n){ SFX.select(); selRing.position.set(n.def.pos[0], (n.vis.sea ? 0 : LAND_Y) + .25, n.def.pos[1]); toast(`เลือก “${n.def.name}” เป็นต้นเหตุแล้ว — แตะตัวแปรที่เป็นผล`, 2200); } }
+function openLink(a, b){ setSelected(null); SFX.tap(); linkDialog(a.def.id, b.def.id, links.find(l => l.from === a.def.id && l.to === b.def.id)); }
+
+/* ───────────────────────── Loop ───────────────────────── */
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w/h;
+  camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix(); if (series) { sizeGraph(); drawGraph(); } }
+addEventListener('resize', resize);
+const place = (el, s, ax, ay) => { el.style.display = s.ok ? '' : 'none'; el.style.transform = `translate(${s.x}px,${s.y}px) translate(${ax},${ay})`; };
+let last = performance.now(), time = 0, nextRec = 0;
+function tick(now){
+  if (TH.open){ last = now; requestAnimationFrame(tick); return; }   // the 3D island sleeps while the clip is on screen
+  const dt = Math.min(.05, (now - last)/1000); last = now; time += dt;
+  if (running && sim){
+    let adv = dt*SPEED; while (adv > 0){ const h = Math.min(.02, adv); sim.step(h); adv -= h; }
+    if (sim.t - series.t[series.t.length-1] >= .15) record();
+    if (sim.t >= TMAX){ running = false; record(); onSimEnd(); }
+    drawGraph();
+  }
+  // sea waves
+  const pa = seaGeo.attributes.position.array;
+  for (let i = 0; i < pa.length; i += 3) pa[i+1] = Math.sin(seaBase[i]*.22 + time*1.1)*.13 + Math.cos(seaBase[i+2]*.27 + time*.8)*.13;
+  seaGeo.attributes.position.needsUpdate = true;
+  // camera
+  camera.position.set(cam.target.x + cam.r*Math.sin(cam.phi)*Math.sin(cam.theta), cam.target.y + cam.r*Math.cos(cam.phi), cam.target.z + cam.r*Math.sin(cam.phi)*Math.cos(cam.theta));
+  camera.lookAt(cam.target); camera.updateMatrixWorld();
+  // nodes
+  for (const n of nodes){
+    const v = sim ? sim.x[n.def.id] : 1, count = Math.round(v/3*n.vis.max), k = Math.min(1, dt*7);
+    n.subs.forEach((o, i) => { o.userData.s += ((i < count ? 1 : 0) - o.userData.s)*k; const s = o.userData.s;
+      o.visible = s > .03; o.scale.setScalar(Math.max(s, .001)); if (n.vis.anim && o.visible) n.vis.anim(o, time); });
+    n.lag += (v - n.lag)*Math.min(1, dt*2.5); const d = v - n.lag;
+    n.tr.textContent = d > .015 ? '▲' : d < -.015 ? '▼' : ''; n.tr.className = 'tr ' + (d > 0 ? 'up' : 'dn');
+    n.barEl.style.width = (v/3*100).toFixed(1) + '%';
+    place(n.el, toScreen(n.labelPos), '-50%', '-50%');
+  }
+  if (selRing.visible) selRing.scale.setScalar(1 + Math.sin(time*5)*.05);
+  // links
+  for (const l of links){
+    const flow = l.hl || (running && !l.dim);
+    l.mat.opacity = l.dim ? .22 : 1; l.mat.emissiveIntensity = l.hl ? .55 + Math.sin(time*6)*.35 : .25;
+    l.dots.forEach((dd, i) => { dd.visible = flow; if (flow) dd.position.copy(l.curve.getPoint((time*.45 + i/3) % 1)); });
+    l.badge.classList.toggle('dim', !!l.dim);
+    place(l.badge, toScreen(l.mid), '-50%', '-50%');
+  }
+  for (const b of loopBadges) place(b.el, toScreen(b.pos), '-50%', '-50%');
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+/* ───────────────────────── Motion-graphic clip (SVG scenes on one GSAP timeline) ───────────────────────── */
+const CH_NAMES = ['CLD คืออะไร','ลูกศรและขั้ว','วงจร R','วงจร B','นับขั้ว −','Delay','มองทั้งระบบ'];
+const CH_DUR = [13, 21, 16, 16, 11, 16, 18];                 // seconds per chapter
+const CLIP_RANGE = [[1,1],[2,2],[3,4],[5,5],[6,null]];        // chapters played by each level's "watch clip" button
+{ let a = 0; TH.ch = CH_DUR.map(d => { const c = {start:a, dur:d}; a += d; return c; }); }
+
+function buildClip(){
+  gsap.config({nullTargetWarn:false});
+  const mg = $('#mg'), INK = '#16324a', BLUE = '#2477e6', RED = '#e5533a', GRN = '#17a673', ORG = '#f0612e', TEAL = '#0f9d8a';
+  /* ---------- drawing helpers (every icon is drawn around its own 0,0) ---------- */
+  const ICON = {
+    house:`<rect x="-34" y="-8" width="68" height="50" rx="6" fill="#fff3e0"/><path d="M-48 -4 L0 -46 L48 -4Z" fill="#e76f51"/><rect x="-10" y="14" width="20" height="28" rx="3" fill="#c98f52"/>`,
+    factory:`<rect x="-52" y="-4" width="104" height="46" rx="5" fill="#8d99ae"/><path d="M-52 -4 l26 -20 v20 l26 -20 v20 l26 -20 v20Z" fill="#6c757d"/><rect x="30" y="-58" width="18" height="56" rx="3" fill="#d1495b"/><rect x="-38" y="12" width="16" height="14" rx="2" fill="#ffe9a8"/><rect x="-8" y="12" width="16" height="14" rx="2" fill="#ffe9a8"/>`,
+    smog:`<g fill="#5b4a6b"><circle cx="-28" cy="4" r="24"/><circle cx="2" cy="-12" r="32"/><circle cx="34" cy="6" r="22"/><rect x="-50" y="4" width="106" height="26" rx="13"/></g>`,
+    fish:`<path d="M-36 0 Q-6 -30 34 0 Q-6 30 -36 0Z" fill="#ff8c42"/><path d="M-30 0 L-56 -20 V20Z" fill="#ffb26b"/><circle cx="14" cy="-5" r="4" fill="#16324a"/>`,
+    boat:`<path d="M-46 10 H46 L32 32 H-32Z" fill="#a8683a"/><rect x="-3" y="-44" width="6" height="54" fill="#6b4423"/><path d="M6 -42 L38 2 H6Z" fill="#fff"/><path d="M-6 -32 L-30 2 H-6Z" fill="#ffe1c4"/>`,
+    baby:`<circle r="30" fill="#ffd9b3"/><path d="M-6 -29 q6 -14 15 -3" stroke="#8a5a2b" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="-11" cy="-4" r="3.5" fill="#16324a"/><circle cx="11" cy="-4" r="3.5" fill="#16324a"/><circle cy="12" r="8" fill="#ff70a6"/><circle cy="12" r="3" fill="#fff"/>`,
+    leaf:`<path d="M-26 22 C-30 -14 0 -30 30 -24 C30 6 8 30 -26 22Z" fill="#17a673" stroke="#fff" stroke-width="4"/><path d="M-20 16 C-6 4 8 -8 20 -16" stroke="#dff5ec" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    hourglass:`<circle r="30" fill="#fff" stroke="#9fb3c1" stroke-width="3"/><path d="M-12 -17 H12 L2 0 L12 17 H-12 L-2 0Z" fill="#ffb703" stroke="#16324a" stroke-width="3" stroke-linejoin="round"/>`,
+  };
+  const ic = (n, id, x, y, s = 1, lb) => `<g id="${id}" transform="translate(${x},${y})"><g class="i"><g transform="scale(${s})">${ICON[n]}</g></g>${lb ? `<text class="nm lb" y="${lb[1]}" text-anchor="middle">${lb[0]}</text>` : ''}</g>`;
+  const pill = (id, x, y, txt, w = 200, bg = '#fff', col = INK) => `<g id="${id}" transform="translate(${x},${y})"><g class="i"><rect x="${-w/2}" y="-30" width="${w}" height="60" rx="30" fill="${bg}"/><text y="10" text-anchor="middle" font-size="27" font-weight="600" fill="${col}">${txt}</text></g></g>`;
+  const chip = (txt, w) => `<rect x="36" y="26" width="${w}" height="46" rx="23" fill="${INK}"/><text class="chipT" x="59" y="57">${txt}</text>`;
+  const capbar = `<rect x="170" y="630" width="940" height="64" rx="32" fill="#fff" opacity=".94"/>`;
+  const cap = (id, html) => `<text id="${id}" class="cap" x="640" y="673" text-anchor="middle">${html}</text>`;
+  const arw = (id, d, col = INK) => `<g id="${id}" class="arw"><path class="ln" d="${d}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round"/><g class="hd"><polygon points="7,0 -20,-14 -20,14" fill="${col}"/></g></g>`;
+  const bdg = (id, x, y, s) => `<g id="${id}" transform="translate(${x},${y})"><g class="i"><circle r="25" fill="${s > 0 ? BLUE : RED}" stroke="#fff" stroke-width="5"/><text y="13" text-anchor="middle" font-size="38" font-weight="700" fill="#fff">${s > 0 ? '+' : '−'}</text></g></g>`;
+  const tri = (id, x, y, up) => `<g id="${id}" transform="translate(${x},${y})"><g class="i"><path d="${up ? 'M0 -24 L22 14 H-22Z' : 'M0 24 L22 -14 H-22Z'}" fill="${up ? GRN : RED}" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></g></g>`;
+  const loopB = (id, x, y, t, r = 42) => `<g id="${id}" transform="translate(${x},${y})"><g class="i"><circle class="ring" r="${r + 12}" fill="none" stroke="${t === 'R' ? ORG : TEAL}" stroke-width="4" stroke-dasharray="10 9"/><circle r="${r}" fill="${t === 'R' ? ORG : TEAL}" stroke="#fff" stroke-width="5"/><text y="${r*.36}" text-anchor="middle" font-size="${r*1.05}" font-weight="700" fill="#fff">${t}</text></g></g>`;
+  const crv = (id, d, col, extra = '') => `<clipPath id="${id}c"><rect id="${id}r" width="30" height="400"/></clipPath><path id="${id}" clip-path="url(#${id}c)" d="${d}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" ${extra}/>`;
+  const gpanel = (id, x, y, w, h, title, inner) => `<g id="${id}" transform="translate(${x},${y})"><rect width="${w}" height="${h}" rx="20" fill="#fff" opacity=".96"/><text x="${w/2}" y="34" text-anchor="middle" font-size="21" font-weight="600" fill="${INK}">${title}</text><path d="M30 50 V${h - 30} H${w - 18}" fill="none" stroke="#9fb3c1" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="${w - 20}" y="${h - 9}" text-anchor="end" font-size="15" fill="#7b8f9e">เวลา →</text>${inner}</g>`;
+  const ml = (id, x, s1, s2, res) => `<g id="${id}" transform="translate(${x},285)"><g class="i"><circle r="95" fill="none" stroke="${INK}" stroke-width="7"/><polygon points="-95,-17 -110,10 -80,10" fill="${INK}"/><polygon points="95,17 80,-10 110,-10" fill="${INK}"/></g>${bdg(id + 't', 0, -95, s1)}${bdg(id + 'b', 0, 95, s2)}${loopB(id + 'r', 0, 0, res, 40)}</g>`;
+  const goal = (w, y, txt) => `<path d="M30 ${y} H${w}" stroke="#9fb3c1" stroke-width="3" stroke-dasharray="6 8"/><text x="${w - 2}" y="${y - 11}" text-anchor="end" font-size="17" fill="#7b8f9e">${txt}</text>`;
+
+  /* ---------- scenes ---------- */
+  const S0 = `<g class="scene" id="sc0"><rect width="1280" height="720" fill="url(#gSky)"/><rect y="410" width="1280" height="310" fill="#4cc3d9"/>
+    <g id="isl" transform="translate(640,445)"><g class="i"><ellipse rx="345" ry="98" fill="#f3dfa6"/><ellipse cy="-16" rx="285" ry="72" fill="#7fcf73"/></g></g>
+    <g fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"><path id="w0a" class="wl" d="M528 325 Q640 280 728 322"/><path id="w0b" class="wl" d="M818 258 Q838 226 862 204"/><path id="w0c" class="wl" d="M826 160 C640 50 330 170 262 470"/><path id="w0d" class="wl" d="M292 498 Q350 420 428 366"/></g>
+    ${ic('house','i0h',470,335,1.15)}${ic('factory','i0f',790,320,1.1)}${ic('smog','i0s',890,165,.95)}${ic('fish','i0x',255,530,1.1)}
+    <circle id="rip0" cx="790" cy="320" r="10" fill="none" stroke="#fff" stroke-width="7" opacity="0"/><circle id="ball0" r="14" fill="#ffd166" stroke="#fff" stroke-width="5" opacity="0"/>
+    <g id="cb0">${capbar}</g>${cap('c0a','บนเกาะนี้ ทุกอย่างเกี่ยวข้องกัน')}${cap('c0b','ขยับจุดเดียว… สะเทือนไปทั้งระบบ')}
+    <rect id="dim0" width="1280" height="720" fill="#0e2a3d" opacity="0"/>
+    <text id="t0a" class="hid" x="640" y="300" text-anchor="middle" font-size="88" font-weight="700" fill="#fff">Causal Loop Diagram</text>
+    <text id="t0b" class="hid" x="640" y="372" text-anchor="middle" font-size="36" font-weight="500" fill="#9fe3f5">CLD · แผนภาพของ “เหตุ” และ “ผล” ที่เชื่อมกันเป็นวงจร</text>
+    ${pill('k0a',400,480,'→ ลูกศร')}${pill('k0b',640,480,'+ − ขั้ว')}${pill('k0c',880,480,'↻ วงจร')}</g>`;
+
+  const S1 = `<g class="scene" id="sc1"><rect width="1280" height="720" fill="#fff7e6"/>${chip('1 · ลูกศรและขั้ว',258)}<g transform="translate(640,330) scale(1.25) translate(-640,-290)">
+    <g id="s1A">${ic('factory','f1b',215,345,.8)}${ic('factory','f1c',395,345,.8)}${ic('factory','f1a',305,300,1.25,['โรงงาน',108])}</g>
+    ${arw('a1','M470 300 Q640 232 808 300')}${arw('a2','M470 300 Q640 232 808 300')}
+    <circle id="ball1" r="13" fill="#ffd166" stroke="#fff" stroke-width="5" opacity="0"/>
+    ${ic('smog','sm1',950,300,1.25,['มลพิษ',108])}
+    ${ic('fish','x1b',888,250,.8)}${ic('fish','x1c',1015,246,.8)}${ic('fish','x1a',950,305,1.2,['ปลา',76])}
+    ${bdg('b1p',640,266,1)}${bdg('b1m',640,266,-1)}
+    ${pill('r1a',305,150,'เหตุ',130,INK,'#fff')}${pill('r1b',950,150,'ผล',130,INK,'#fff')}
+    ${tri('u1A',305,150,1)}${tri('d1A',305,150,0)}${tri('u1B',950,150,1)}${tri('d1B',950,150,0)}</g>
+    ${capbar}${cap('c1a','ลูกศร : “เหตุ” ส่งผลไปยัง “ผล”')}${cap('c1b','โรงงานเพิ่ม → มลพิษเพิ่ม · โรงงานลด → มลพิษลด')}
+    ${cap('c1c',`ขั้ว <tspan fill="${BLUE}" font-weight="700">+</tspan> : เปลี่ยนไป<tspan fill="${BLUE}">ทางเดียวกัน</tspan>`)}
+    ${cap('c1d','มลพิษเพิ่ม → ปลาลด · มลพิษลด → ปลาเพิ่ม')}
+    ${cap('c1e',`ขั้ว <tspan fill="${RED}" font-weight="700">−</tspan> : เปลี่ยนไป<tspan fill="${RED}">ทางตรงข้าม</tspan>`)}</g>`;
+
+  const loopArcs = (p, c2) => `${arw(p + 't','M335 232 Q490 112 645 232',BLUE)}${arw(p + 'b','M645 432 Q490 552 335 432',c2)}`;
+  const S2 = `<g class="scene" id="sc2"><rect width="1280" height="720" fill="#ffeee0"/>${chip('2 · วงจรเสริมแรง (R)',312)}
+    ${ic('house','h4',232,290,.7)}${ic('house','h5',330,288,.7)}${ic('house','h1',280,335,1.1)}${ic('house','h2',215,378,.8)}${ic('house','h3',345,380,.8)}
+    <text class="nm" x="250" y="472" text-anchor="middle">ประชากร</text>
+    ${ic('baby','y4',655,290,.65)}${ic('baby','y5',748,288,.65)}${ic('baby','y1',700,335,1)}${ic('baby','y2',640,380,.75)}${ic('baby','y3',762,382,.75)}
+    <text class="nm" x="735" y="472" text-anchor="middle">การเกิด</text>
+    ${loopArcs('a2', BLUE)}<circle id="ball2" r="9" fill="#fff" stroke="${ORG}" stroke-width="5" opacity="0"/>
+    ${bdg('b2t',490,172,1)}${bdg('b2b',490,492,1)}${loopB('L2',490,332,'R')}
+    ${gpanel('g2',900,190,330,270,'ประชากร', goal(310,150,'ปกติ') + crv('g2a','M30 150 C170 148 260 120 305 55',ORG) + crv('g2b','M30 150 C170 152 260 178 305 232',RED,'stroke-dasharray="3 13"'))}
+    ${capbar}${cap('c2a','ลูกศรวนกลับมาที่เดิม = “วงจร” (Loop)')}${cap('c2b','ยิ่งมาก → ยิ่งเพิ่ม → ยิ่งมากขึ้นอีก!')}
+    ${cap('c2c',`<tspan fill="${ORG}" font-weight="700">R · วงจรเสริมแรง</tspan> : ขยายผลแบบทวีคูณ`)}${cap('c2d','ขาลงก็ทวีคูณได้เหมือนกัน → ปัญหาบานปลาย')}</g>`;
+
+  const S3 = `<g class="scene" id="sc3"><rect width="1280" height="720" fill="#e2f7f1"/>${chip('3 · วงจรสมดุล (B)',280)}
+    ${ic('fish','x34',232,292,.7)}${ic('fish','x35',330,290,.7)}${ic('fish','x31',280,335,1)}${ic('fish','x32',215,376,.8)}${ic('fish','x33',345,378,.8)}
+    <text class="nm" x="250" y="472" text-anchor="middle">ปลา</text>
+    ${ic('boat','k4',655,290,.62)}${ic('boat','k5',748,288,.62)}${ic('boat','k1',700,332,.95)}${ic('boat','k2',640,380,.72)}${ic('boat','k3',762,382,.72)}
+    <text class="nm" x="735" y="472" text-anchor="middle">การจับปลา</text>
+    ${loopArcs('a3', RED)}<circle id="ball3" r="20" fill="#fff" stroke="${TEAL}" stroke-width="5" opacity="0"/>
+    ${bdg('b3t',490,172,1)}${bdg('b3b',490,492,-1)}${loopB('L3',490,332,'B')}
+    ${tri('u3A',140,300,1)}${tri('d3A',140,300,0)}${tri('u3B',845,300,1)}${tri('d3B',845,300,0)}
+    ${gpanel('g3',900,190,330,270,'ปลา', goal(310,155,'สมดุล') + crv('g3a','M30 70 C70 70 85 218 125 204 S165 128 200 150 S250 160 305 155',TEAL))}
+    ${capbar}${cap('c3a','วงจรนี้มีขั้ว − อยู่ด้วย… จะเกิดอะไรขึ้น?')}${cap('c3b','ปลาเพิ่ม → จับมากขึ้น → ปลาลด → จับน้อยลง …')}
+    ${cap('c3c',`<tspan fill="${TEAL}" font-weight="700">B · วงจรสมดุล</tspan> : ดึงระบบกลับเข้าสู่สมดุล`)}</g>`;
+
+  const S4 = `<g class="scene" id="sc4"><rect width="1280" height="720" fill="#efeaff"/>${chip('เคล็ดลับ · นับขั้ว −',292)}
+    <g transform="translate(640,340) scale(1.15) translate(-640,-340)">${ml('m4a',260,1,1,'R')}${ml('m4b',640,1,-1,'B')}${ml('m4c',1020,-1,-1,'R')}
+    <g font-size="38" font-weight="700" text-anchor="middle" fill="${INK}"><text id="m4an" class="hid" x="260" y="475">− × 0</text><text id="m4bn" class="hid" x="640" y="475">− × 1</text><text id="m4cn1" class="hid" x="1020" y="475">− × 1</text><text id="m4cn" class="hid" x="1020" y="475">− × 2</text></g>
+    <g font-size="28" font-weight="600" text-anchor="middle"><text id="m4ap" class="hid" x="260" y="525" fill="${ORG}">เลขคู่ → R</text><text id="m4bp" class="hid" x="640" y="525" fill="${TEAL}">เลขคี่ → B</text><text id="m4cp" class="hid" x="1020" y="525" fill="${ORG}">เลขคู่ → R</text></g></g>
+    ${capbar}${cap('c4a','R หรือ B ? … ให้นับจำนวนขั้ว − ในวงจร')}
+    ${cap('c4b',`เลขคู่ (หรือ 0) = <tspan fill="${ORG}" font-weight="700">R</tspan>  ·  เลขคี่ = <tspan fill="${TEAL}" font-weight="700">B</tspan>`)}</g>`;
+
+  const S5 = `<g class="scene" id="sc5"><rect width="1280" height="720" fill="#e3f1ff"/>
+    <rect x="80" y="96" width="560" height="510" rx="26" fill="#cfe6f7"/><path d="M80 222 H640 M80 350 H640 M80 478 H640 M220 96 V606 M360 96 V606 M500 96 V606" stroke="#bbd8ee" stroke-width="3"/>
+    <path d="M80 150 H300 V186" fill="none" stroke="#8fa3b3" stroke-width="16" stroke-linejoin="round"/><path d="M252 184 H348 L374 214 H226Z" fill="#8fa3b3"/>
+    <g clip-path="url(#cw5)">${[0,1,2,3,4,5,6].map(k => `<line class="w5" x1="${240 + k*20}" y1="224" x2="${240 + k*20}" y2="604" stroke="#4aa8ff" stroke-width="7" stroke-linecap="round" stroke-dasharray="22 20"/>`).join('')}
+      <g transform="translate(300,0)"><g id="sh5"><rect id="body5" x="-96" y="472" width="192" height="170" rx="62" fill="#bcdcff"/><circle id="face5" cy="402" r="66" fill="#bcdcff"/>
+        <circle cx="-23" cy="390" r="6.5" fill="${INK}"/><circle cx="23" cy="390" r="6.5" fill="${INK}"/>
+        <path id="m5c" d="M-25 428 l8.3 -9 8.3 9 8.3 -9 8.3 9 8.3 -9 8.3 9" fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse id="m5h" class="hid" cy="430" rx="13" ry="17" fill="#7a1f1f"/>
+        <g id="st5" class="hid" fill="none" stroke="#ff7a66" stroke-width="6" stroke-linecap="round"><path d="M-62 320 q-10 -14 0 -28 q10 -14 0 -28"/><path d="M0 312 q-10 -14 0 -28 q10 -14 0 -28"/><path d="M62 320 q-10 -14 0 -28 q10 -14 0 -28"/></g></g></g></g>
+    <g id="knob5" transform="translate(548,335)"><path d="M-44 44 A62 62 0 0 1 -44 -44" fill="none" stroke="#4aa8ff" stroke-width="9" stroke-linecap="round"/><path d="M44 -44 A62 62 0 0 1 44 44" fill="none" stroke="#ff5a4a" stroke-width="9" stroke-linecap="round"/>
+      <circle r="48" fill="#fff" stroke="#9fb3c1" stroke-width="5"/><g class="ptr"><circle r="48" fill="none"/><rect x="-5.5" y="-42" width="11" height="34" rx="5.5" fill="${INK}"/></g><text class="nm" y="104" text-anchor="middle">ก๊อกน้ำ</text></g>
+    ${ic('hourglass','hg5',170,150,1)}${chip('4 · Delay ความล่าช้า',290)}
+    ${gpanel('g5',700,110,500,340,'อุณหภูมิน้ำ', goal(480,170,'พอดี') + `<text x="42" y="84" font-size="17" font-weight="600" fill="#ff5a4a">ร้อน</text><text x="42" y="284" font-size="17" font-weight="600" fill="#4aa8ff">เย็น</text>` + crv('g5a','M60 250 L228 250 C252 250 250 90 272 90 L345 90 C368 90 366 250 386 250 L434 250 C454 250 452 90 470 90','url(#gTemp)'))}
+    ${pill('n5a',780,545,'หมุนก๊อก',180)}${pill('n5b',1095,545,'อุณหภูมิน้ำ',210)}${arw('a5','M882 545 H972')}
+    <g id="dl5" transform="translate(926,545)"><g class="i"><path d="M-13 17 L-3 -17 M3 17 L13 -17" stroke="${RED}" stroke-width="7" stroke-linecap="round"/></g></g>${ic('hourglass','hg5b',926,488,.62)}
+    ${capbar}${cap('c5a','น้ำเย็นไป… หมุนก๊อกไปทางร้อน')}${cap('c5b','แต่น้ำยังไม่ร้อนทันที… เลยหมุนเพิ่มอีก!')}${cap('c5c','ร้อนเกิน! → หมุนกลับ → เย็นเกิน! → หมุนอีก…')}
+    ${cap('c5d',`<tspan fill="${RED}" font-weight="700">Delay</tspan> : ผลมาช้า → แก้เกิน แก้ขาด → ระบบแกว่ง`)}</g>`;
+
+  const S6 = `<g class="scene" id="sc6"><rect width="1280" height="720" fill="url(#gSky)"/>${chip('5 · มองทั้งระบบ',250)}
+    ${arw('a6pf','M325 172 Q465 105 600 172',BLUE)}${arw('a6fp','M600 240 Q465 307 325 240',BLUE)}${arw('a6fs','M700 300 Q722 352 700 400',BLUE)}${arw('a6sx','M598 482 Q465 525 335 482',RED)}${arw('a6xp','M232 400 Q210 352 232 300',BLUE)}
+    ${ic('house','n6p',250,205,1.1,['ประชากร',-66])}${ic('factory','n6f',680,205,1.05,['โรงงาน',-80])}${ic('smog','n6s',680,470,1,['มลพิษ',74])}${ic('fish','n6x',250,470,1.15,['ปลา',74])}
+    ${bdg('b6pf',465,139,1)}${bdg('b6fp',465,273,1)}${bdg('b6fs',745,350,1)}${bdg('b6sx',465,503,-1)}${bdg('b6xp',187,350,1)}
+    ${loopB('L6r',465,206,'R',25)}${loopB('L6b',465,392,'B',36)}
+    <circle id="sp6" cx="712" cy="350" r="74" fill="none" stroke="${GRN}" stroke-width="6" stroke-dasharray="12 10" opacity="0"/>${ic('leaf','lf6',1330,-40,1.2)}
+    ${gpanel('g6',880,180,340,290,'ประชากรบนเกาะ', goal(320,160,'') + crv('g6a','M30 160 C55 160 60 120 80 120 S105 215 128 215 S158 75 185 75 S218 250 245 250 S285 62 315 70',RED) + crv('g6b','M30 160 C55 160 62 128 85 128 S120 180 150 172 S200 155 240 160 S290 160 315 160',GRN))}
+    <g id="cb6">${capbar}</g>${cap('c6a','ระบบจริง มีหลายวงจรซ้อนกัน')}${cap('c6b','R เร่งให้โต · B ดึงกลับแรง → โตแล้วพัง ซ้ำไปซ้ำมา')}
+    ${cap('c6c',`<tspan fill="${GRN}" font-weight="700">จุดคานงัด</tspan> : แก้ลูกศรเส้นเดียว เปลี่ยนทั้งระบบ`)}
+    <rect id="dim6" width="1280" height="720" fill="#0e2a3d" opacity="0"/>
+    <text id="e6a" class="hid" x="640" y="330" text-anchor="middle" font-size="84" font-weight="700" fill="#fff">ถึงตาคุณแล้ว!</text>
+    <text id="e6b" class="hid" x="640" y="405" text-anchor="middle" font-size="36" font-weight="500" fill="#9fe3f5">ไปลองต่อวงจรเหตุ–ผลบนเกาะกันเลย</text></g>`;
+
+  mg.innerHTML = `<defs><linearGradient id="gSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd3f4"/><stop offset="1" stop-color="#e3f6f8"/></linearGradient>
+    <linearGradient id="gTemp" gradientUnits="userSpaceOnUse" x1="0" y1="90" x2="0" y2="250"><stop offset="0" stop-color="#ff5a4a"/><stop offset="1" stop-color="#4aa8ff"/></linearGradient>
+    <clipPath id="cw5"><rect x="80" y="96" width="560" height="510" rx="26"/></clipPath></defs>` + S0 + S1 + S2 + S3 + S4 + S5 + S6;
+
+  /* ---------- initial states ---------- */
+  mg.querySelectorAll('.arw').forEach(a => { const p = a.querySelector('.ln'), L = p.getTotalLength(), e = p.getPointAtLength(L), q = p.getPointAtLength(L - 3);
+    a.querySelector('.hd').setAttribute('transform', `translate(${e.x},${e.y}) rotate(${Math.atan2(e.y - q.y, e.x - q.x)*180/Math.PI})`); });
+  mg.querySelectorAll('.arw .ln, .wl').forEach(p => { const L = p.getTotalLength() + 1; gsap.set(p, {strokeDasharray:L, strokeDashoffset:L}); });
+  gsap.set('#mg .i, #mg .hd polygon, #mg .ring, #mg .ptr', {transformOrigin:'50% 50%'});
+  gsap.set('#mg .i, #mg .hd polygon', {scale:0});
+  gsap.set('#mg .lb, #mg .cap, #mg .hid', {opacity:0}); gsap.set('#mg .cap', {y:14});
+  gsap.set('#knob5 .ptr', {rotation:-40}); gsap.set('#sh5', {x:-4}); gsap.set('#g5ar', {attr:{width:60}});
+  gsap.set('#mg .scene', {autoAlpha:0});
+
+  /* ---------- timeline helpers (t = seconds from the start of the current chapter) ---------- */
+  const tl = TH.tl = gsap.timeline({paused:true, onUpdate:thUpdate, onComplete:() => thEnd(false)});
+  let B = 0;
+  const I = ids => [].concat(ids).map(id => `#${id} > .i`).join(',');
+  const LBL = ids => [].concat(ids).map(id => `#${id} > .lb`).join(',');
+  const snd = (name, t, ...a) => tl.call(MS[name], a, B + t);
+  const pop = (ids, t, o = {}) => { tl.to(I(ids), {scale:1, duration:.45, ease:'back.out(2.2)', stagger:.12, ...o}, B + t); tl.to(LBL(ids), {opacity:1, duration:.3, stagger:o.stagger || .12}, B + t); };
+  const unpop = (ids, t, o = {}) => tl.to(I(ids), {scale:0, duration:.3, ease:'back.in(2)', stagger:.1, ...o}, B + t);
+  const grow = (id, s, t) => tl.to(I(id), {scale:s, duration:.5, ease:'back.out(2)'}, B + t);
+  const stamp = (id, t) => { tl.to(I(id), {scale:1, duration:.32, ease:'back.out(3.5)'}, B + t); snd('stamp', t); };
+  const shake = (id, t) => tl.to(I(id), {rotation:9, duration:.07, yoyo:true, repeat:5, ease:'sine.inOut'}, B + t);
+  const bounce = (id, t) => tl.to(I(id), {scale:1.5, duration:.18, yoyo:true, repeat:1, ease:'power2.out'}, B + t);
+  const pulse = (ids, t) => tl.to(I(ids), {scale:1.3, duration:.22, yoyo:true, repeat:1, stagger:.12}, B + t);
+  const fadeIn = (sel, t) => tl.to(sel, {opacity:1, duration:.25}, B + t);
+  const say = (id, t0, t1) => { tl.to('#' + id, {opacity:1, y:0, duration:.35, ease:'power2.out'}, B + t0); tl.to('#' + id, {opacity:0, duration:.25}, B + t1 - .25); };
+  const draw = (id, t, d = .55, s = true) => { tl.to(`#${id} .ln`, {strokeDashoffset:0, duration:d, ease:'power2.inOut'}, B + t); tl.to(`#${id} .hd polygon`, {scale:1, duration:.25, ease:'back.out(3)'}, B + t + d - .12); if (s) snd('whoosh', t); };
+  const tint = (id, col, t) => { tl.to(`#${id} .ln`, {stroke:col, duration:.3}, B + t); tl.to(`#${id} .hd polygon`, {fill:col, duration:.3}, B + t); };
+  const reveal = (id, t, d, w) => tl.to(`#${id}r`, {attr:{width:w}, duration:d, ease:'none'}, B + t);
+  const spin = (id, t, d) => tl.to(`#${id} .ring`, {rotation:45*d, duration:d, ease:'none'}, B + t);
+  const runBall = (ball, path, t, d, r) => { const p = mg.querySelector(`#${path} .ln`) || mg.querySelector('#' + path), L = p.getTotalLength() - 1, o = {p:0}, b = mg.querySelector('#' + ball);
+    if (r) tl.to(b, {attr:{r}, duration:d}, B + t);
+    tl.to(o, {p:1, duration:d, ease:'power1.inOut', onUpdate(){ const q = p.getPointAtLength(o.p*L); b.setAttribute('cx', q.x); b.setAttribute('cy', q.y); }}, B + t); };
+  const ballGo = (ball, path, t, d) => { tl.set('#' + ball, {opacity:1}, B + t); runBall(ball, path, t, d); tl.set('#' + ball, {opacity:0}, B + t + d + .03); };
+  const sceneIO = i => { B = TH.ch[i].start; tl.to('#sc' + i, {autoAlpha:1, duration:.45}, B); if (i < CH_DUR.length - 1) tl.to('#sc' + i, {autoAlpha:0, duration:.4}, B + CH_DUR[i] - .4); if (i) snd('whoosh', .03); };
+
+  /* ---------- 0 · what is a CLD ---------- */
+  sceneIO(0);
+  pop('isl', .2, {duration:.6}); snd('pop', .2, 0);
+  pop(['i0h','i0f','i0s','i0x'], .8, {stagger:.35}); [0,1,2,3].forEach(k => snd('pop', .8 + k*.35, k + 2));
+  say('c0a', .8, 4.6);
+  ['w0a','w0b','w0c','w0d'].forEach((id, k) => { tl.to('#' + id, {strokeDashoffset:0, duration:.5, ease:'power2.inOut'}, B + 2.6 + k*.4); snd('tick', 2.6 + k*.4); });
+  snd('whoosh', 2.6); say('c0b', 4.8, 8.1);
+  tl.set('#rip0', {opacity:1}, B + 4.8); tl.to('#rip0', {attr:{r:90}, opacity:0, duration:.7, ease:'power2.out'}, B + 4.8); snd('click', 4.8); shake('i0f', 4.8);
+  tl.set('#ball0', {opacity:1}, B + 5.05);
+  runBall('ball0','w0b',5.05,.5); shake('i0s',5.55); snd('pop',5.55,3);
+  runBall('ball0','w0c',5.7,.8);  shake('i0x',6.5);  snd('pop',6.5,5);
+  runBall('ball0','w0d',6.65,.5); shake('i0h',7.15); snd('pop',7.15,7);
+  runBall('ball0','w0a',7.3,.5);  shake('i0f',7.8);  snd('pop',7.8,9);
+  tl.to('#ball0', {opacity:0, duration:.2}, B + 7.85);
+  tl.to('#dim0', {opacity:.82, duration:.5}, B + 8.3); tl.to('#cb0', {opacity:0, duration:.3}, B + 8.3);
+  fadeIn('#t0a', 8.6); snd('ding', 8.6); fadeIn('#t0b', 9.1);
+  pop(['k0a','k0b','k0c'], 9.7, {stagger:.35}); [0,1,2].forEach(k => snd('pop', 9.7 + k*.35, 4 + k*2));
+
+  /* ---------- 1 · link and polarity ---------- */
+  sceneIO(1);
+  pop(['f1a','sm1'], .3, {stagger:.3}); snd('pop',.3,0); snd('pop',.6,2);
+  draw('a1', 1.2); pop(['r1a','r1b'], 1.9, {stagger:.3}); snd('tick',1.9); snd('tick',2.2);
+  say('c1a', 1.2, 4.6); unpop(['r1a','r1b'], 4.3);
+  say('c1b', 4.8, 8.95);
+  pop(['f1b','f1c'], 5.0, {stagger:.25}); snd('pop',5.0,3); snd('pop',5.25,4); pop('u1A', 5.0);
+  ballGo('ball1','a1',5.65,.55);
+  grow('sm1', 1.6, 6.2); pop('u1B', 6.2); snd('rise', 6.2);
+  unpop(['u1A','u1B'], 7.0); unpop(['f1b','f1c'], 7.3); pop('d1A', 7.3); snd('shrink', 7.3);
+  ballGo('ball1','a1',7.75,.55);
+  grow('sm1', 1, 8.3); pop('d1B', 8.3); snd('fall', 8.3);
+  unpop(['d1A','d1B'], 8.95);
+  stamp('b1p', 9.25); tint('a1', BLUE, 9.25); say('c1c', 9.2, 11.5);
+  tl.to('#s1A', {x:-280, opacity:0, duration:.6, ease:'power2.in'}, B + 11.5); tl.to('#a1,#b1p', {opacity:0, duration:.3}, B + 11.5);
+  tl.to('#sm1', {x:305, duration:.8, ease:'power2.inOut'}, B + 11.6); snd('whoosh', 11.6);
+  pop(['x1a','x1b','x1c'], 12.4, {stagger:.15}); [0,1,2].forEach(k => snd('pop', 12.4 + k*.15, 5 + k)); draw('a2', 12.7);
+  say('c1d', 13.2, 17.35);
+  grow('sm1', 1.6, 13.5); pop('u1A', 13.5); snd('rise', 13.5);
+  ballGo('ball1','a2',14.05,.55);
+  unpop(['x1b','x1c'], 14.6, {stagger:.15}); pop('d1B', 14.6); snd('fall', 14.6);
+  unpop(['u1A','d1B'], 15.5); grow('sm1', 1, 15.8); pop('d1A', 15.8); snd('shrink', 15.8);
+  ballGo('ball1','a2',16.25,.55);
+  pop(['x1b','x1c'], 16.8, {stagger:.15}); pop('u1B', 16.8); snd('rise', 16.8);
+  unpop(['d1A','u1B'], 17.4); stamp('b1m', 17.75); tint('a2', RED, 17.75); say('c1e', 17.6, 20.5);
+
+  /* ---------- 2 · reinforcing loop ---------- */
+  sceneIO(2);
+  pop(['h1','y1'], .3, {stagger:.25}); snd('pop',.3,0); snd('pop',.55,2);
+  draw('a2t', 1.0); stamp('b2t', 1.5); draw('a2b', 2.0); stamp('b2b', 2.5);
+  pop('L2', 3.0); snd('ding', 3.0); spin('L2', 3.0, 12.6);
+  say('c2a', 1.0, 4.4); say('c2b', 4.6, 10.4);
+  tl.set('#ball2', {opacity:1}, B + 4.6);
+  { let t = 4.6; [[1,9],[.8,14],[.6,19],[.42,26]].forEach(([d, r], k) => {
+      runBall('ball2','a2t',t,d,r);       pop('y' + (k + 2), t + d);   snd('pop', t + d, k*2 + 1);
+      runBall('ball2','a2b',t + d,d,r + 2); pop('h' + (k + 2), t + 2*d); snd('pop', t + 2*d, k*2 + 2); t += 2*d; });
+    tl.to('#ball2', {opacity:0, duration:.25}, B + t + .05); reveal('g2a', 4.6, t - 4.6, 330); }
+  pulse('L2', 10.55); snd('chord', 10.55); say('c2c', 10.6, 13.2);
+  unpop(['h5','y5','h4','y4','h3','y3','h2','y2'], 13.3, {stagger:.14}); snd('fall', 13.3); tl.to('#g2a', {opacity:.25, duration:.3}, B + 13.2);
+  reveal('g2b', 13.3, 1.7, 330); say('c2d', 13.2, 15.6);
+
+  /* ---------- 3 · balancing loop ---------- */
+  sceneIO(3);
+  pop(['x31','x32','x33','k1','k2','k3'], .3, {stagger:.1}); snd('pop',.3,0); snd('pop',.6,2);
+  draw('a3t', .9); stamp('b3t', 1.4); draw('a3b', 1.8); stamp('b3b', 2.3);
+  pop('L3', 2.8); snd('ding', 2.8); spin('L3', 2.8, 12.8);
+  say('c3a', 1.0, 4.0);
+  pop(['x34','x35'], 4.2, {stagger:.15}); pop('u3A', 4.2); snd('rise', 4.2); reveal('g3a', 4.2, 6.5, 330);
+  say('c3b', 4.3, 10.6);
+  tl.set('#ball3', {opacity:1}, B + 4.9);
+  runBall('ball3','a3t',4.9,1,20);  pop(['k4','k5'], 5.9, {stagger:.12}); pop('u3B', 5.9); snd('pop', 5.9, 4);
+  unpop(['u3A','u3B'], 6.45);
+  runBall('ball3','a3b',6.3,1,15);  unpop(['x35','x34','x33'], 7.3, {stagger:.12}); pop('d3A', 7.3); snd('fall', 7.3);
+  runBall('ball3','a3t',7.7,.8,11); unpop(['k5','k4','k3'], 8.5, {stagger:.12}); pop('d3B', 8.5); snd('shrink', 8.5);
+  unpop(['d3A','d3B'], 9.05);
+  runBall('ball3','a3b',8.9,.8,7);  pop('x33', 9.7); snd('pop', 9.7, 3);
+  runBall('ball3','a3t',9.9,.6,4);  pop('k3', 10.5); snd('pop', 10.5, 5);
+  tl.to('#ball3', {opacity:0, duration:.2}, B + 10.5);
+  pulse('L3', 10.85); snd('chord', 10.85); say('c3c', 10.8, 15.4);
+
+  /* ---------- 4 · count the minus signs ---------- */
+  sceneIO(4);
+  pop(['m4a','m4b','m4c'], .3, {stagger:.3}); [0,1,2].forEach(k => snd('pop', .3 + k*.3, k*2));
+  pop(['m4at','m4ab','m4bt','m4bb','m4ct','m4cb'], .7, {stagger:.1});
+  say('c4a', .6, 4.0);
+  fadeIn('#m4an', 2.0); snd('tick', 2.0); fadeIn('#m4ap', 2.5); stamp('m4ar', 2.9);
+  say('c4b', 4.2, 10.4);
+  bounce('m4bb', 4.2); snd('tick', 4.2); fadeIn('#m4bn', 4.3); fadeIn('#m4bp', 4.8); stamp('m4br', 5.2);
+  bounce('m4ct', 6.0); snd('tick', 6.0); fadeIn('#m4cn1', 6.1);
+  bounce('m4cb', 6.6); snd('tick', 6.6); tl.set('#m4cn1', {opacity:0}, B + 6.7); tl.set('#m4cn', {opacity:1}, B + 6.7);
+  fadeIn('#m4cp', 7.2); stamp('m4cr', 7.6);
+  pulse(['m4ar','m4br','m4cr'], 8.3); snd('chord', 8.3);
+
+  /* ---------- 5 · delay (the shower) ---------- */
+  sceneIO(5);
+  { let hr = 0;
+    const shiver = (t, n) => tl.to('#sh5', {x:4, duration:.08, yoyo:true, repeat:n, ease:'sine.inOut'}, B + t);
+    const temp = (hot, t) => { tl.to('#mg .w5', {stroke:hot ? '#ff5a4a' : '#4aa8ff', duration:.5}, B + t); tl.to('#face5,#body5', {fill:hot ? '#ff9d8a' : '#bcdcff', duration:.5}, B + t + .1);
+      tl.to('#m5c', {opacity:hot ? 0 : 1, duration:.15}, B + t + .2); tl.to('#m5h,#st5', {opacity:hot ? 1 : 0, duration:.15}, B + t + .2); snd(hot ? 'hot' : 'cold', t + .1); };
+    const knob = (deg, t) => { tl.to('#knob5 .ptr', {rotation:deg, duration:.35, ease:'back.out(2)'}, B + t); snd('click', t); };
+    const wait = (t0, t1) => { pop('hg5', t0, {duration:.3}); for (let t = t0 + .45; t < t1 - .35; t += .6){ hr += 180; tl.to(I('hg5'), {rotation:hr, duration:.4, ease:'back.inOut(1.6)'}, B + t); snd('tick', t); snd('tick', t + .3); } unpop('hg5', t1 - .3, {duration:.25}); };
+    tl.to('#mg .w5', {strokeDashoffset:-630, duration:15.6, ease:'none'}, B + .05);
+    reveal('g5a', 0, 10.5, 482);
+    shiver(.2, 53); say('c5a', .4, 3.1); knob(15, 1.2); wait(1.8, 4.6);
+    say('c5b', 3.2, 5.3); knob(70, 3.6); temp(true, 4.6);
+    say('c5c', 5.5, 10.2); knob(-70, 5.8); wait(6.0, 7.4); temp(false, 7.4); shiver(7.6, 23);
+    knob(70, 8.2); wait(8.4, 9.6); temp(true, 9.6);
+    say('c5d', 10.4, 15.4);
+    pop(['n5a','n5b'], 10.7, {stagger:.2}); snd('pop',10.7,2); snd('pop',10.9,4); draw('a5', 11.2, .4);
+    stamp('dl5', 11.75); pop('hg5b', 12.1); snd('tick', 12.1); snd('chord', 12.5); }
+
+  /* ---------- 6 · the whole system and the leverage point ---------- */
+  sceneIO(6);
+  pop(['n6p','n6f','n6s','n6x'], .2, {stagger:.2}); [0,1,2,3].forEach(k => snd('pop', .2 + k*.2, k*2));
+  say('c6a', .6, 5.2);
+  [['a6pf','b6pf'],['a6fp','b6fp'],['a6fs','b6fs'],['a6sx','b6sx'],['a6xp','b6xp']].forEach(([a, b], k) => { draw(a, 1.2 + k*.5, .4, k % 2 === 0); pop(b, 1.5 + k*.5, {duration:.3}); snd('tick', 1.5 + k*.5); });
+  pop('L6r', 3.9); snd('ding', 3.9); pop('L6b', 4.4); snd('ding', 4.4); spin('L6r', 3.9, 14); spin('L6b', 4.4, 13.5);
+  say('c6b', 5.4, 9.9); reveal('g6a', 5.6, 4, 340);
+  { const wob = (ids, t, s) => tl.to(I(ids), {scale:s, duration:.75, ease:'sine.inOut'}, B + t);
+    [[5.8,1.3],[6.6,.75],[7.4,1.38],[8.2,.65],[9.0,1]].forEach(([t, s]) => { wob(['n6p','n6f'], t, s); wob('n6s', t + .2, s); wob('n6x', t + .3, 2 - s); });
+    snd('rise', 5.8); snd('fall', 6.6); snd('rise', 7.4); snd('alarm', 8.2);
+    say('c6c', 10.0, 14.5);
+    pop('lf6', 10.2, {duration:.25}); tl.to('#lf6', {x:815, y:335, duration:.75, ease:'power2.out'}, B + 10.2); snd('whoosh', 10.2);
+    tl.to('#sp6', {opacity:1, duration:.3}, B + 10.9); tl.to('#a6fs .ln', {stroke:GRN, strokeWidth:3.5, duration:.5}, B + 10.95); tl.to('#a6fs .hd polygon', {fill:GRN, scale:.65, duration:.5}, B + 10.95);
+    snd('stamp', 10.95); wob('n6s', 11.1, .5); snd('shrink', 11.1); wob('n6x', 11.6, 1.25); }
+  tl.to('#g6a', {opacity:.22, duration:.3}, B + 11.4); reveal('g6b', 11.5, 2, 340); snd('chord', 13.4);
+  tl.to('#dim6', {opacity:.84, duration:.5}, B + 14.7); tl.to('#cb6', {opacity:0, duration:.3}, B + 14.7);
+  fadeIn('#e6a', 15.0); snd('ding', 15.0); snd('chord', 15.1); fadeIn('#e6b', 15.5);
+  tl.to({}, {duration:.01}, B + CH_DUR[6] - .01);
+
+  /* ---------- player chrome ---------- */
+  const D = tl.duration();
+  $('#thChips').innerHTML = CH_NAMES.map((n, i) => `<button data-i="${i}">${n}</button>`).join('');
+  document.querySelectorAll('#thChips button').forEach(b => b.onclick = () => playRange(+b.dataset.i, null));
+  TH.ch.slice(1).forEach(c => { const k = document.createElement('div'); k.className = 'th-tick'; k.style.left = (c.start/D*100) + '%'; $('#thBar').appendChild(k); });
+}
+
+const fmt = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s % 60).padStart(2, '0'); };
+function thUpdate(){
+  const tl = TH.tl; if (!tl) return; const t = tl.time(), D = tl.duration();
+  $('#thFill').style.width = (t/D*100) + '%'; $('#thTime').textContent = fmt(t) + ' / ' + fmt(D);
+  let ci = 0; TH.ch.forEach((c, i) => { if (t >= c.start - .01) ci = i; });
+  if (ci !== TH.cur){ TH.cur = ci; document.querySelectorAll('#thChips button').forEach((b, i) => b.classList.toggle('on', i === ci)); $('#thName').textContent = '· ' + CH_NAMES[ci]; }
+  $('#thPlay').textContent = !tl.paused() && tl.progress() < 1 ? '⏸' : '▶';
+  if (TH.stopAt != null && !TH.seeking && t >= TH.stopAt){ TH.stopAt = null; tl.pause(); thEnd(true); }
+}
+function thSeek(t){ TH.stopAt = null; $('#thEnd').classList.add('hidden'); TH.seeking = true; TH.tl.seek(clamp(t, 0, TH.tl.duration() - .02), false); TH.seeking = false; thUpdate(); }
+function playRange(from, to){ thSeek(TH.ch[from].start + .001); TH.range = [from, to]; TH.stopAt = to == null ? null : TH.ch[to].start + CH_DUR[to] - .45; TH.tl.play(); thUpdate(); }
+function thToggle(){ const tl = TH.tl; if (tl.progress() >= 1) return playRange(0, null); $('#thEnd').classList.add('hidden'); tl.paused() ? tl.play() : tl.pause(); thUpdate(); }
+function thEnd(partial){
+  const e = $('#thEnd');
+  e.innerHTML = `<button class="btn" id="eRe">↻ ดูซ้ำ</button>${partial ? '<button class="btn" id="eNext">▶ ดูบทต่อไป</button>' : ''}<button class="btn go" id="eGo">🎮 ${partial ? 'กลับไปเล่น' : 'ไปเล่นเกม'}</button>`;
+  e.classList.remove('hidden'); thUpdate();
+  const r = TH.range; $('#eRe').onclick = () => playRange(r[0], r[1]);
+  if (partial) $('#eNext').onclick = () => { e.classList.add('hidden'); TH.range = [Math.min(r[1] + 1, CH_DUR.length - 1), null]; TH.tl.play(); thUpdate(); };
+  $('#eGo').onclick = closeTheater;
+}
+function openTheater(from = 0, to = null){
+  if (!window.gsap){ toast('โหลดตัวเล่นคลิปไม่สำเร็จ — ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วโหลดหน้าใหม่', 4500); return; }
+  if (running){ running = false; updateButtons(); }
+  $('#theater').classList.remove('hidden'); TH.open = true; if (AU.el) AU.el.volume = .15;
+  if (!TH.tl) buildClip();
+  playRange(from, to);
+}
+function closeTheater(){ if (TH.tl) TH.tl.pause(); $('#theater').classList.add('hidden'); TH.open = false; if (AU.el) AU.el.volume = .28; last = performance.now(); }
+$('#bClipTop').onclick = () => openTheater(0, null);
+$('#thClose').onclick = closeTheater; $('#thPlay').onclick = thToggle; $('#mg').onclick = thToggle;
+$('#thSfx').onclick = () => $('#bSfx').click();
+{ const w = $('#thBarWrap'); let scrub = false;
+  const at = e => { const r = $('#thBar').getBoundingClientRect(); thSeek(clamp((e.clientX - r.left)/r.width, 0, 1)*TH.tl.duration()); };
+  w.addEventListener('pointerdown', e => { scrub = true; w.setPointerCapture(e.pointerId); at(e); });
+  w.addEventListener('pointermove', e => { if (scrub) at(e); });
+  w.addEventListener('pointerup', () => scrub = false); w.addEventListener('pointercancel', () => scrub = false); }
+addEventListener('keydown', e => { if (!TH.open || !TH.tl) return;
+  if (e.key === 'Escape') closeTheater(); else if (e.key === ' '){ e.preventDefault(); thToggle(); }
+  else if (e.key === 'ArrowRight') thSeek(TH.tl.time() + 5); else if (e.key === 'ArrowLeft') thSeek(TH.tl.time() - 5); });
+
+/* debug / classroom helper: LI.solve() fills in the correct diagram for the current level */
+window.LI = { LEVELS, headless, findLoops, clipAt(t){ openTheater(0, null); TH.tl.pause(); thSeek(t); }, solve(){ [...links].forEach(removeLink); level.links.forEach(l => addLink(l.from, l.to, l.sign, l.delay)); },
+  go: loadLevel, state: () => ({mode, levelIdx, links:links.map(l => ({from:l.from,to:l.to,sign:l.sign,delay:l.delay})), x: sim && {...sim.x}, t: sim && sim.t}) };
+
+resize(); loadLevel(0); introModal(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

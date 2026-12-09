@@ -1523,7 +1523,7 @@ footer {
 
 <main class="container">
 
-  <!-- ═══════════════════ PART 1: VIDEO LESSON (YouTube: QpcHI0CQQAI) ═══════════════════ -->
+  <!-- ═══════════════════ PART 1: VIDEO LESSON (YouTube TH: QpcHI0CQQAI / EN: ghLFhGovw48) ═══════════════════ -->
   <section class="section" id="video-section">
     <div class="section-header">
       <span class="sec-step part1">
@@ -1588,7 +1588,7 @@ footer {
             <span data-th>เต็มจอ</span>
             <span data-en>Fullscreen</span>
           </button>
-          <a href="https://youtu.be/QpcHI0CQQAI" target="_blank" rel="noopener noreferrer" class="v-btn" style="text-decoration:none" title="Open on YouTube">
+          <a href="https://youtu.be/QpcHI0CQQAI" id="ytExternalLink" target="_blank" rel="noopener noreferrer" class="v-btn" style="text-decoration:none" title="Open on YouTube">
             <span>▶</span>
             <span>YouTube ↗</span>
           </a>
@@ -1975,13 +1975,18 @@ footer {
     }
 
     updateMiniSimText();
+    syncVideoLanguage();
   };
 
-  /* ───────────── 2. Video Player & Chapters (YouTube: QpcHI0CQQAI) ───────────── */
-  const YT_VIDEO_ID = 'QpcHI0CQQAI';
-  const YT_WATCH_URL = 'https://youtu.be/QpcHI0CQQAI';
+  /* ───────────── 2. Video Player & Chapters (YouTube TH: QpcHI0CQQAI / EN: ghLFhGovw48) ───────────── */
+  const YT_VIDEOS = {
+    th: { id: 'QpcHI0CQQAI', url: 'https://youtu.be/QpcHI0CQQAI' },
+    en: { id: 'ghLFhGovw48', url: 'https://youtu.be/ghLFhGovw48' }
+  };
+  const getActiveVideo = () => YT_VIDEOS[currentLang === 'en' ? 'en' : 'th'];
   const DEFAULT_DURATION = 106;
   const videoHost = document.getElementById('cldVideoHost');
+  const ytExternalLink = document.getElementById('ytExternalLink');
   const overlay = document.getElementById('videoOverlay');
   const playIcon = document.getElementById('playIcon');
   const playTextTH = document.getElementById('playTextTH');
@@ -1996,6 +2001,7 @@ footer {
   let ytReady = false;
   let apiUnavailable = false;
   let embedFailed = false;
+  let loadedVideoId = null;
   let progressTimer = null;
   let pendingAction = null;
 
@@ -2056,7 +2062,7 @@ footer {
     progressTimer = null;
   }
 
-  function buildEmbedUrl(startSec, autoplay, withJsApi) {
+  function buildEmbedUrl(videoId, startSec, autoplay, withJsApi) {
     const params = new URLSearchParams({
       rel: '0',
       playsinline: '1'
@@ -2067,10 +2073,10 @@ footer {
     }
     if (autoplay) params.set('autoplay', '1');
     if (startSec > 0) params.set('start', String(Math.floor(startSec)));
-    return `https://www.youtube.com/embed/${YT_VIDEO_ID}?${params.toString()}`;
+    return `https://www.youtube.com/embed/${videoId || getActiveVideo().id}?${params.toString()}`;
   }
 
-  function mountYouTubeIframe(startSec = 0, autoplay = false, withJsApi = true) {
+  function mountYouTubeIframe(startSec = 0, autoplay = false, withJsApi = true, videoId = getActiveVideo().id) {
     if (!videoHost) return null;
     const iframe = document.createElement('iframe');
     iframe.id = 'cldVideo';
@@ -2079,10 +2085,11 @@ footer {
     iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
     iframe.allowFullscreen = true;
-    iframe.src = buildEmbedUrl(startSec, autoplay, withJsApi);
+    iframe.src = buildEmbedUrl(videoId, startSec, autoplay, withJsApi);
     videoHost.innerHTML = '';
     videoHost.appendChild(iframe);
     ytIframe = iframe;
+    loadedVideoId = videoId;
     return iframe;
   }
 
@@ -2138,6 +2145,8 @@ footer {
             document.getElementById('videoDoneBadge').style.display = 'inline';
             stopProgressTimer();
             updateVideoProgress();
+          } else if (e.data === YTState.CUED) {
+            updateVideoProgress();
           }
         },
         onPlaybackRateChange: e => {
@@ -2157,8 +2166,56 @@ footer {
     });
   }
 
-  if (isWebOrigin) {
-    mountYouTubeIframe(0, false, true);
+  function syncVideoLanguage() {
+    const video = getActiveVideo();
+    if (ytExternalLink) ytExternalLink.href = video.url;
+    if (loadedVideoId === video.id) return;
+
+    const doneBadge = document.getElementById('videoDoneBadge');
+    if (doneBadge) doneBadge.style.display = 'none';
+    embedFailed = false;
+    pendingAction = null;
+    stopProgressTimer();
+    playIcon.textContent = '▶';
+    playTextTH.textContent = 'เล่นคลิป';
+    playTextEN.textContent = 'Play';
+
+    if (!isWebOrigin) {
+      loadedVideoId = video.id;
+      updateVideoProgress(0);
+      return;
+    }
+
+    if (ytReady && ytPlayer && typeof ytPlayer.cueVideoById === 'function') {
+      const YTState = window.YT && window.YT.PlayerState;
+      const wasPlaying = Boolean(YTState && ytPlayer.getPlayerState() === YTState.PLAYING);
+      if (wasPlaying && typeof ytPlayer.loadVideoById === 'function') {
+        ytPlayer.loadVideoById(video.id, 0);
+      } else {
+        ytPlayer.cueVideoById(video.id, 0);
+        overlay.classList.remove('hidden');
+      }
+      loadedVideoId = video.id;
+      updateVideoProgress(0);
+    } else {
+      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+        try { ytPlayer.destroy(); } catch (_) {}
+      }
+      ytPlayer = null;
+      ytReady = false;
+      mountYouTubeIframe(0, false, !apiUnavailable, video.id);
+      overlay.classList.remove('hidden');
+      updateVideoProgress(0);
+      if (!apiUnavailable && window.YT && window.YT.Player) {
+        initYouTubePlayer();
+      }
+    }
+  }
+
+  if (!isWebOrigin) {
+    loadedVideoId = getActiveVideo().id;
+  } else {
+    mountYouTubeIframe(0, false, true, getActiveVideo().id);
     if (window.YT && window.YT.Player) {
       initYouTubePlayer();
     } else {
@@ -2174,13 +2231,14 @@ footer {
   }
 
   window.playMainVideo = function() {
+    const video = getActiveVideo();
     if (!isWebOrigin || embedFailed) {
-      window.open(YT_WATCH_URL, '_blank', 'noopener,noreferrer');
+      window.open(video.url, '_blank', 'noopener,noreferrer');
       return;
     }
     overlay.classList.add('hidden');
     if (apiUnavailable) {
-      mountYouTubeIframe(0, true, false);
+      mountYouTubeIframe(0, true, false, video.id);
       return;
     }
     if (!ytReady || !ytPlayer) {
@@ -2191,8 +2249,9 @@ footer {
   };
 
   window.toggleMainVideo = function() {
+    const video = getActiveVideo();
     if (!isWebOrigin || embedFailed) {
-      window.open(YT_WATCH_URL, '_blank', 'noopener,noreferrer');
+      window.open(video.url, '_blank', 'noopener,noreferrer');
       return;
     }
     if (apiUnavailable) {
@@ -2251,15 +2310,16 @@ footer {
   };
 
   window.seekToChapter = function(sec) {
+    const video = getActiveVideo();
     updateVideoProgress(sec);
     if (!isWebOrigin || embedFailed) {
-      const watchUrl = sec > 0 ? `${YT_WATCH_URL}?t=${Math.floor(sec)}` : YT_WATCH_URL;
+      const watchUrl = sec > 0 ? `${video.url}?t=${Math.floor(sec)}` : video.url;
       window.open(watchUrl, '_blank', 'noopener,noreferrer');
       return;
     }
     overlay.classList.add('hidden');
     if (apiUnavailable) {
-      mountYouTubeIframe(sec, true, false);
+      mountYouTubeIframe(sec, true, false, video.id);
       return;
     }
     if (!ytReady || !ytPlayer) {

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
 <meta name="theme-color" content="#0d2235">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Causal Loop Diagram (CLD) — เรียนรู้และฝึกสร้างแผนภาพวงจรเหตุ–ผล</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -447,18 +448,20 @@ html[data-lang="en"] [data-th] { display: none !important; }
   background: #06131f;
 }
 
-.video-stage video {
+.video-stage #cldVideoHost,
+.video-stage iframe {
   width: 100%;
   height: 100%;
   display: block;
-  object-fit: contain;
+  border: 0;
   background: #06131f;
 }
 
 .video-poster-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(6, 19, 31, 0.3) 0%, rgba(6, 19, 31, 0.78) 100%);
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(6, 19, 31, 0.3) 0%, rgba(6, 19, 31, 0.78) 100%), url('assets/hero_cld.jpg') center/cover no-repeat;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1520,7 +1523,7 @@ footer {
 
 <main class="container">
 
-  <!-- ═══════════════════ PART 1: VIDEO LESSON (CLD Final version.mp4) ═══════════════════ -->
+  <!-- ═══════════════════ PART 1: VIDEO LESSON (YouTube: QpcHI0CQQAI) ═══════════════════ -->
   <section class="section" id="video-section">
     <div class="section-header">
       <span class="sec-step part1">
@@ -1542,10 +1545,7 @@ footer {
 
     <div class="video-shell">
       <div class="video-stage">
-        <video id="cldVideo" preload="metadata" playsinline controls poster="assets/hero_cld.jpg">
-          <source src="CLD%20Final%20version.mp4" type="video/mp4">
-          Your browser does not support HTML5 video.
-        </video>
+        <div id="cldVideoHost"></div>
         <div class="video-poster-overlay" id="videoOverlay" onclick="playMainVideo()">
           <div class="big-play-btn" aria-label="Play Video">▶</div>
           <h3>
@@ -1553,8 +1553,8 @@ footer {
             <span data-en>Tap to Play: Causal Loop Diagram Explainer</span>
           </h3>
           <span>
-            <b data-th>⏱ ความยาว 01:46 นาที · ภาพคมชัด Full HD</b>
-            <b data-en>⏱ Duration 01:46 · Full HD 1080p</b>
+            <b data-th>⏱ ความยาว 01:46 นาที · YouTube Full HD</b>
+            <b data-en>⏱ Duration 01:46 · YouTube Full HD</b>
           </span>
         </div>
       </div>
@@ -1588,6 +1588,10 @@ footer {
             <span data-th>เต็มจอ</span>
             <span data-en>Fullscreen</span>
           </button>
+          <a href="https://youtu.be/QpcHI0CQQAI" target="_blank" rel="noopener noreferrer" class="v-btn" style="text-decoration:none" title="Open on YouTube">
+            <span>▶</span>
+            <span>YouTube ↗</span>
+          </a>
         </div>
       </div>
 
@@ -1973,14 +1977,27 @@ footer {
     updateMiniSimText();
   };
 
-  /* ───────────── 2. Video Player & Chapters (CLD Final version.mp4) ───────────── */
-  const video = document.getElementById('cldVideo');
+  /* ───────────── 2. Video Player & Chapters (YouTube: QpcHI0CQQAI) ───────────── */
+  const YT_VIDEO_ID = 'QpcHI0CQQAI';
+  const YT_WATCH_URL = 'https://youtu.be/QpcHI0CQQAI';
+  const DEFAULT_DURATION = 106;
+  const videoHost = document.getElementById('cldVideoHost');
   const overlay = document.getElementById('videoOverlay');
   const playIcon = document.getElementById('playIcon');
   const playTextTH = document.getElementById('playTextTH');
   const playTextEN = document.getElementById('playTextEN');
   const timeDisplay = document.getElementById('videoTimeDisplay');
+  const speedSelect = document.getElementById('speedSelect');
   const chapBtns = Array.from(document.querySelectorAll('.chap-btn'));
+  const isWebOrigin = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+
+  let ytPlayer = null;
+  let ytIframe = null;
+  let ytReady = false;
+  let apiUnavailable = false;
+  let embedFailed = false;
+  let progressTimer = null;
+  let pendingAction = null;
 
   const fmtTime = s => {
     if (!isFinite(s) || s < 0) s = 0;
@@ -1989,70 +2006,269 @@ footer {
     return `${m}:${String(sec).padStart(2, '0')}`;
   };
 
-  window.playMainVideo = function() {
-    overlay.classList.add('hidden');
-    video.play().catch(() => {});
-  };
-
-  window.toggleMainVideo = function() {
-    if (video.paused || video.ended) {
-      overlay.classList.add('hidden');
-      video.play().catch(() => {});
+  function setPlayButtonState(mode) {
+    if (mode === 'playing') {
+      playIcon.textContent = '⏸';
+      playTextTH.textContent = 'หยุดชั่วคราว';
+      playTextEN.textContent = 'Pause';
+    } else if (mode === 'ended') {
+      playIcon.textContent = '▶';
+      playTextTH.textContent = 'เล่นซ้ำ';
+      playTextEN.textContent = 'Replay';
     } else {
-      video.pause();
+      playIcon.textContent = '▶';
+      playTextTH.textContent = 'เล่นต่อ';
+      playTextEN.textContent = 'Play';
     }
-  };
+  }
 
-  window.skipVideo = function(delta) {
-    overlay.classList.add('hidden');
-    video.currentTime = Math.max(0, Math.min(video.duration || 106, video.currentTime + delta));
-  };
+  function updateVideoProgress(overrideSec) {
+    let cur = 0;
+    let dur = DEFAULT_DURATION;
+    if (typeof overrideSec === 'number' && isFinite(overrideSec)) {
+      cur = Math.max(0, overrideSec);
+    } else if (ytReady && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+      cur = ytPlayer.getCurrentTime() || 0;
+    }
+    if (ytReady && ytPlayer && typeof ytPlayer.getDuration === 'function') {
+      const playerDur = ytPlayer.getDuration();
+      if (playerDur > 0) dur = playerDur;
+    }
 
-  window.changeVideoSpeed = function(rate) {
-    video.playbackRate = parseFloat(rate) || 1;
-  };
-
-  window.fullscreenVideo = function() {
-    if (video.requestFullscreen) video.requestFullscreen();
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
-  };
-
-  window.seekToChapter = function(sec) {
-    overlay.classList.add('hidden');
-    video.currentTime = sec;
-    video.play().catch(() => {});
-  };
-
-  video.addEventListener('play', () => {
-    overlay.classList.add('hidden');
-    playIcon.textContent = '⏸';
-    playTextTH.textContent = 'หยุดชั่วคราว';
-    playTextEN.textContent = 'Pause';
-  });
-
-  video.addEventListener('pause', () => {
-    playIcon.textContent = '▶';
-    playTextTH.textContent = 'เล่นต่อ';
-    playTextEN.textContent = 'Play';
-  });
-
-  video.addEventListener('timeupdate', () => {
-    const cur = video.currentTime || 0;
-    const dur = video.duration || 106;
     timeDisplay.textContent = `${fmtTime(cur)} / ${fmtTime(dur)}`;
 
-    // Highlight active chapter
     let activeIdx = 0;
     chapBtns.forEach((btn, idx) => {
       const start = parseFloat(btn.dataset.start || '0');
       if (cur >= start - 0.3) activeIdx = idx;
     });
     chapBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === activeIdx));
-  });
+  }
 
-  video.addEventListener('ended', () => {
-    document.getElementById('videoDoneBadge').style.display = 'inline';
-  });
+  function startProgressTimer() {
+    if (progressTimer) return;
+    progressTimer = window.setInterval(() => updateVideoProgress(), 250);
+  }
+
+  function stopProgressTimer() {
+    if (!progressTimer) return;
+    window.clearInterval(progressTimer);
+    progressTimer = null;
+  }
+
+  function buildEmbedUrl(startSec, autoplay, withJsApi) {
+    const params = new URLSearchParams({
+      rel: '0',
+      playsinline: '1'
+    });
+    if (withJsApi && isWebOrigin) {
+      params.set('enablejsapi', '1');
+      params.set('origin', window.location.origin);
+    }
+    if (autoplay) params.set('autoplay', '1');
+    if (startSec > 0) params.set('start', String(Math.floor(startSec)));
+    return `https://www.youtube.com/embed/${YT_VIDEO_ID}?${params.toString()}`;
+  }
+
+  function mountYouTubeIframe(startSec = 0, autoplay = false, withJsApi = true) {
+    if (!videoHost) return null;
+    const iframe = document.createElement('iframe');
+    iframe.id = 'cldVideo';
+    iframe.title = 'Causal Loop Diagram Explainer Video';
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframe.allowFullscreen = true;
+    iframe.src = buildEmbedUrl(startSec, autoplay, withJsApi);
+    videoHost.innerHTML = '';
+    videoHost.appendChild(iframe);
+    ytIframe = iframe;
+    return iframe;
+  }
+
+  function executePendingAction() {
+    if (!pendingAction || !ytReady || !ytPlayer) return;
+    const action = pendingAction;
+    pendingAction = null;
+
+    if (action.type === 'play') {
+      ytPlayer.playVideo();
+    } else if (action.type === 'seek') {
+      ytPlayer.seekTo(action.sec, true);
+      ytPlayer.playVideo();
+      updateVideoProgress(action.sec);
+    } else if (action.type === 'skip') {
+      const cur = ytPlayer.getCurrentTime() || 0;
+      const dur = ytPlayer.getDuration() || DEFAULT_DURATION;
+      const target = Math.max(0, Math.min(dur, cur + action.delta));
+      ytPlayer.seekTo(target, true);
+      updateVideoProgress(target);
+    }
+  }
+
+  function initYouTubePlayer() {
+    if (!isWebOrigin || ytPlayer || !ytIframe || !window.YT || !window.YT.Player) return;
+
+    ytPlayer = new window.YT.Player('cldVideo', {
+      events: {
+        onReady: () => {
+          ytReady = true;
+          if (speedSelect) {
+            const initialRate = parseFloat(speedSelect.value);
+            if (initialRate && initialRate !== 1 && typeof ytPlayer.setPlaybackRate === 'function') {
+              ytPlayer.setPlaybackRate(initialRate);
+            }
+          }
+          updateVideoProgress();
+          executePendingAction();
+        },
+        onStateChange: e => {
+          const YTState = window.YT && window.YT.PlayerState;
+          if (!YTState) return;
+          if (e.data === YTState.PLAYING) {
+            overlay.classList.add('hidden');
+            setPlayButtonState('playing');
+            startProgressTimer();
+          } else if (e.data === YTState.PAUSED) {
+            setPlayButtonState('paused');
+            stopProgressTimer();
+            updateVideoProgress();
+          } else if (e.data === YTState.ENDED) {
+            setPlayButtonState('ended');
+            document.getElementById('videoDoneBadge').style.display = 'inline';
+            stopProgressTimer();
+            updateVideoProgress();
+          }
+        },
+        onPlaybackRateChange: e => {
+          if (!speedSelect) return;
+          const rateStr = String(e.data);
+          const hasOption = Array.from(speedSelect.options).some(opt => opt.value === rateStr);
+          if (hasOption) speedSelect.value = rateStr;
+        },
+        onError: () => {
+          embedFailed = true;
+          stopProgressTimer();
+          if (videoHost) videoHost.innerHTML = '';
+          ytIframe = null;
+          overlay.classList.remove('hidden');
+        }
+      }
+    });
+  }
+
+  if (isWebOrigin) {
+    mountYouTubeIframe(0, false, true);
+    if (window.YT && window.YT.Player) {
+      initYouTubePlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = initYouTubePlayer;
+      const ytScript = document.createElement('script');
+      ytScript.src = 'https://www.youtube.com/iframe_api';
+      ytScript.async = true;
+      ytScript.onerror = () => {
+        apiUnavailable = true;
+      };
+      document.head.appendChild(ytScript);
+    }
+  }
+
+  window.playMainVideo = function() {
+    if (!isWebOrigin || embedFailed) {
+      window.open(YT_WATCH_URL, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    overlay.classList.add('hidden');
+    if (apiUnavailable) {
+      mountYouTubeIframe(0, true, false);
+      return;
+    }
+    if (!ytReady || !ytPlayer) {
+      pendingAction = { type: 'play' };
+      return;
+    }
+    ytPlayer.playVideo();
+  };
+
+  window.toggleMainVideo = function() {
+    if (!isWebOrigin || embedFailed) {
+      window.open(YT_WATCH_URL, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (apiUnavailable) {
+      window.playMainVideo();
+      return;
+    }
+    if (!ytReady || !ytPlayer) {
+      overlay.classList.add('hidden');
+      pendingAction = { type: 'play' };
+      return;
+    }
+    const YTState = window.YT && window.YT.PlayerState;
+    if (YTState && ytPlayer.getPlayerState() === YTState.PLAYING) {
+      ytPlayer.pauseVideo();
+    } else {
+      overlay.classList.add('hidden');
+      ytPlayer.playVideo();
+    }
+  };
+
+  window.skipVideo = function(delta) {
+    if (!isWebOrigin || embedFailed || apiUnavailable) return;
+    overlay.classList.add('hidden');
+    if (!ytReady || !ytPlayer) {
+      pendingAction = { type: 'skip', delta };
+      return;
+    }
+    const cur = ytPlayer.getCurrentTime() || 0;
+    const dur = ytPlayer.getDuration() || DEFAULT_DURATION;
+    const target = Math.max(0, Math.min(dur, cur + delta));
+    ytPlayer.seekTo(target, true);
+    updateVideoProgress(target);
+  };
+
+  window.changeVideoSpeed = function(rate) {
+    if (!isWebOrigin || embedFailed || apiUnavailable) return;
+    const parsed = parseFloat(rate) || 1;
+    if (ytReady && ytPlayer && typeof ytPlayer.setPlaybackRate === 'function') {
+      ytPlayer.setPlaybackRate(parsed);
+    }
+  };
+
+  window.fullscreenVideo = function() {
+    const target =
+      (ytPlayer && typeof ytPlayer.getIframe === 'function' && ytPlayer.getIframe()) ||
+      ytIframe ||
+      document.querySelector('.video-stage');
+    if (!target) return;
+    if (target.requestFullscreen) {
+      Promise.resolve(target.requestFullscreen()).catch(() => {});
+    } else if (target.webkitRequestFullscreen) {
+      target.webkitRequestFullscreen();
+    } else if (target.msRequestFullscreen) {
+      target.msRequestFullscreen();
+    }
+  };
+
+  window.seekToChapter = function(sec) {
+    updateVideoProgress(sec);
+    if (!isWebOrigin || embedFailed) {
+      const watchUrl = sec > 0 ? `${YT_WATCH_URL}?t=${Math.floor(sec)}` : YT_WATCH_URL;
+      window.open(watchUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    overlay.classList.add('hidden');
+    if (apiUnavailable) {
+      mountYouTubeIframe(sec, true, false);
+      return;
+    }
+    if (!ytReady || !ytPlayer) {
+      pendingAction = { type: 'seek', sec };
+      return;
+    }
+    ytPlayer.seekTo(sec, true);
+    ytPlayer.playVideo();
+  };
 
   /* ───────────── 3. Interactive Polarity Mini-Simulator ───────────── */
   let currentSimMode = 1;
